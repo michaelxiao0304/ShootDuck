@@ -1,0 +1,52 @@
+name: CI
+
+# 微信开发者工具只有 Windows / macOS 版，Linux runner 跑不了 IDE；
+# 这里用 Node 完成「编译期等价检查 + 单测 + 覆盖率」，把 IDE 会报的错提前拦在 PR 阶段。
+# 真机 / 模拟器行为仍需在开发者工具里人工验证（见 TODO.md）。
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: 静态校验 + 单测 + 覆盖率
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # 不启用 cache：本项目零依赖、没有 package-lock.json，
+          # setup-node 的 npm 缓存会因找不到 lock 文件直接失败。
+
+      # 本项目零运行时依赖、零开发依赖，无需 npm ci；下面所有脚本只用 Node 内置模块。
+
+      - name: 构建（导表校验 + 云函数同步 + 预览打包）
+        run: node tools/build.js
+
+      - name: 静态校验（替代 IDE 编译期检查）
+        run: node tools/lint.js
+
+      - name: 单元测试
+        run: node tools/test-all.js
+
+      - name: 覆盖率（要求 ≥ 90%）
+        run: |
+          rm -rf /tmp/sd-cov
+          NODE_V8_COVERAGE=/tmp/sd-cov node tools/test-all.js
+          node tools/coverage.js --check=90
+
+      - name: 确认生成产物已提交（防止改了 src 忘记 build）
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::生成产物与源码不一致，请本地运行 npm run build 后提交"
+            git status --porcelain
+            git diff --stat
+            exit 1
+          fi
+          echo "生成产物与源码一致"
