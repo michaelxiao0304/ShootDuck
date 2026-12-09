@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>打鸭子 · 网页预览</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+  canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
+  #err { position: fixed; left: 0; top: 0; right: 0; z-index: 9; display: none; padding: 6px 8px;
+         color: #fff; background: #b00020; font: 12px/1.4 monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="err"></div>
+<script>
+  // 预览版把运行期错误直接显示在页面上，便于在手机上排查
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('err');
+    el.style.display = 'block';
+    el.textContent += (e.message || e) + '\n';
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var el = document.getElementById('err');
+    el.style.display = 'block';
+    el.textContent += 'Promise: ' + ((e.reason && e.reason.message) || e.reason) + '\n';
+  });
+</script>
+<script src="game.bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "id": "A",
+      "targetsPerGroup": 1,
+      "groupsPerRound": 10,
+      "shotsPerGroup": 3,
+      "targetKind": "duck",
+      "hasDog": true,
+      "skyFlashOnEscape": true
+    },
+    {
+      "id": "B",
+      "targetsPerGroup": 2,
+      "groupsPerRound": 5,
+      "shotsPerGroup": 3,
+      "targetKind": "duck",
+      "hasDog": true,
+      "skyFlashOnEscape": false
+    },
+    {
+      "id": "C",
+      "targetsPerGroup": 2,
+      "groupsPerRound": 5,
+      "shotsPerGroup": 3,
+      "targetKind": "clay",
+      "hasDog": false,
+      "skyFlashOnEscape": false
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "storageKey": "score",
+  "cloudFunction": "rank",
+  "cloudEnv": "",
+  "pageSize": 20,
+  "scope": "scope.WxFriendInteraction",
+  "avatarSize": 26,
+  "mockStorageKey": "sd_mock_rank"
+}

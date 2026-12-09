@@ -1,0 +1,9 @@
+# 依赖
+node_modules/
+npm-debug.log*
+
+# 微信开发者工具本地私有配置（含个人 AppID / 本地路径，不应提交）
+project.private.config.json
+.idea/
+.vscode/
+.DS_Store

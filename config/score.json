@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "duck": [
+    { "id": "d1_5",   "roundFrom": 1,  "roundTo": 5,  "points": { "black": 500,  "blue": 1000, "red": 1500 } },
+    { "id": "d6_10",  "roundFrom": 6,  "roundTo": 10, "points": { "black": 800,  "blue": 1600, "red": 2400 } },
+    { "id": "d11_99", "roundFrom": 11, "roundTo": 99, "points": { "black": 1000, "blue": 2000, "red": 3000 } }
+  ],
+  "clay": [
+    { "id": "c1_5",   "roundFrom": 1,  "roundTo": 5,  "clayPoints": 1000 },
+    { "id": "c6_10",  "roundFrom": 6,  "roundTo": 10, "clayPoints": 1500 },
+    { "id": "c11_99", "roundFrom": 11, "roundTo": 99, "clayPoints": 2000 }
+  ],
+  "perfect": [
+    { "id": "p1_10",  "roundFrom": 1,  "roundTo": 10, "bonus": 10000 },
+    { "id": "p11_15", "roundFrom": 11, "roundTo": 15, "bonus": 15000 },
+    { "id": "p16_20", "roundFrom": 16, "roundTo": 20, "bonus": 20000 },
+    { "id": "p21_99", "roundFrom": 21, "roundTo": 99, "bonus": 30000 }
+  ]
+}

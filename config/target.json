@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "dirs": [
+    { "id": "E",  "dx": 1,       "dy": 0 },
+    { "id": "NE", "dx": 0.7071,  "dy": -0.7071 },
+    { "id": "N",  "dx": 0,       "dy": -1 },
+    { "id": "NW", "dx": -0.7071, "dy": -0.7071 },
+    { "id": "W",  "dx": -1,      "dy": 0 },
+    { "id": "SW", "dx": -0.7071, "dy": 0.7071 },
+    { "id": "S",  "dx": 0,       "dy": 1 },
+    { "id": "SE", "dx": 0.7071,  "dy": 0.7071 }
+  ],
+  "spawn": {
+    "duckTypeIds": ["black", "blue", "red"],
+    "clayTypeId": "clay"
+  },
+  "rows": [
+    {
+      "id": "black",
+      "kind": "duck",
+      "scoreKey": "black",
+      "speed": [1.05, 1.3, 1.55],
+      "turnInterval": [54, 46, 38],
+      "maxTurns": [3, 3, 2],
+      "escapeFrames": [330, 280, 240],
+      "escapeSpeedMul": 1.5,
+      "fallSpeed": 2.2,
+      "fallsOnHit": true,
+      "hitFreezeFrames": 8,
+      "hitBox": { "w": 14, "h": 12 },
+      "hitPad": 3,
+      "colors": { "body": "#2c2b3a", "wing": "#4a4a63", "beak": "#f5a623", "eye": "#ffffff" }
+    },
+    {
+      "id": "blue",
+      "kind": "duck",
+      "scoreKey": "blue",
+      "speed": [1.3, 1.6, 1.9],
+      "turnInterval": [46, 40, 34],
+      "maxTurns": [3, 2, 2],
+      "escapeFrames": [290, 250, 210],
+      "escapeSpeedMul": 1.5,
+      "fallSpeed": 2.4,
+      "fallsOnHit": true,
+      "hitFreezeFrames": 8,
+      "hitBox": { "w": 14, "h": 12 },
+      "hitPad": 3,
+      "colors": { "body": "#2f6fd6", "wing": "#6ea4f2", "beak": "#f5a623", "eye": "#ffffff" }
+    },
+    {
+      "id": "red",
+      "kind": "duck",
+      "scoreKey": "red",
+      "speed": [1.6, 1.95, 2.3],
+      "turnInterval": [40, 34, 28],
+      "maxTurns": [2, 2, 2],
+      "escapeFrames": [250, 215, 185],
+      "escapeSpeedMul": 1.6,
+      "fallSpeed": 2.6,
+      "fallsOnHit": true,
+      "hitFreezeFrames": 8,
+      "hitBox": { "w": 14, "h": 12 },
+      "hitPad": 3,
+      "colors": { "body": "#d63a2f", "wing": "#f28a7a", "beak": "#ffd23f", "eye": "#ffffff" }
+    },
+    {
+      "id": "clay",
+      "kind": "clay",
+      "scoreKey": "clay",
+      "lifeFrames": [150, 125, 105],
+      "minScale": 0.25,
+      "fallsOnHit": false,
+      "hitFreezeFrames": 6,
+      "hitBox": { "w": 18, "h": 9 },
+      "hitPad": 3,
+      "colors": { "body": "#e2712d", "wing": "#f7b27a" }
+    }
+  ]
+}
