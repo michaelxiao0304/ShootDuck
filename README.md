@@ -46,7 +46,7 @@ npm run verify                # build + lint + test 一把跑完
 | 配置文件 | `compileType` 必须为 `minigame`、`cloudfunctionRoot` 必须存在、横屏、`disableSetUserStorageFromMiniProgram`、es6/enhance 一致、appid 格式 |
 | 开放数据域 API | 只允许官方白名单内的 API（`wx.request`、`wx.getWindowInfo` 等会被拦下） |
 | 平台分层 | 业务代码不得直调 `wx.` / `tt.`（必须经 `src/platform`） |
-| 敏感信息 | GitHub 令牌 / 私钥 / 密钥 / 真实 AppID 不得进仓库 |
+| 敏感信息 | GitHub 令牌 / 私钥 / **AppSecret** 不得进仓库（AppID 属公开信息，不拦） |
 | 生成产物 | `tables.js`、云函数 `lib/`、预览包必须与源一致（改了源码忘 build 会被拦下） |
 
 `npm run lint:fix` 会自动重写不一致的生成产物。规则本身由 `npm run test:lint` 验证（往副本里注入 40+ 种缺陷，
@@ -57,8 +57,10 @@ GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时自动跑 build +
 
 - **网页预览**：直接用浏览器打开 `preview/index.html`（纯静态、零依赖；手机横屏体验最佳）。
   调试参数：`?scene=play&mode=A&seed=123`、`?scene=rank`。
-- **微信小游戏**：用微信开发者工具导入本目录（`compileType: minigame`），在 `project.private.config.json`
-  填入自己的 AppID（该文件已被 `.gitignore` 忽略，不会提交）；云开发需开通环境并部署 `cloudfunctions/rank`。
+- **微信小游戏**：用微信开发者工具导入本目录（`compileType: minigame`）。`project.config.json` 里已填入
+  AppID `wx3efb5542079aaead`（AppID 属公开信息，可入库；**AppSecret 绝不能进仓库**，lint 会拦）。
+  云开发需开通环境并部署 `cloudfunctions/rank`，环境 ID 填在 `config/rank.json` 的 `cloudEnv`
+  （留空则用开发者工具里已选的默认环境）。
 
 ## 目录结构
 

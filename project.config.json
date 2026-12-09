@@ -1,7 +1,7 @@
 {
   "description": "打鸭子（原创素材，玩法机制 1:1 复刻）",
   "compileType": "minigame",
-  "appid": "touristappid",
+  "appid": "wx3efb5542079aaead",
   "projectname": "ShootDuck",
   "cloudfunctionRoot": "cloudfunctions/",
   "setting": {

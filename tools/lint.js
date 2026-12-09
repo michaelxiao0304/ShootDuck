@@ -15,7 +15,7 @@
  *         5. 配置文件字段（game.json / project.config.json 的必填项与取值）
  *         6. 开放数据域 API 白名单（只允许官方文档列出的 API）
  *         7. 平台调用分层（业务代码不得直调 wx./tt.）
- *         8. 敏感信息（令牌 / 私钥 / 真实 AppID 不得进仓库）
+ *         8. 敏感信息（令牌 / 私钥 / AppSecret 不得进仓库；AppID 属公开信息，不拦）
  *         9. 生成产物是否与源一致（tables.js / 云函数 lib / 预览包）
  *
  * 用法：
@@ -421,10 +421,13 @@ function checkGameJson() {
       warn(
         'config',
         'project.config.json',
-        'appid 仍是 touristappid（游客模式）：云开发与开放数据域不可用，需换成真实小游戏 AppID（建议写在 project.private.config.json，不提交）'
+        'appid 仍是 touristappid（游客模式）：云开发与开放数据域不可用，需换成真实小游戏 AppID'
       );
     } else if (!/^wx[0-9a-f]{16}$/.test(p.appid)) {
       error('config', 'project.config.json', 'appid 格式非法：' + p.appid);
+    } else {
+      // AppID 属公开信息（官方社区明确「AppID 是公开信息，泄露不会带来安全风险」），可入库
+      pass('config', 'appid 已配置（' + p.appid + '）');
     }
 
     const s = p.setting || {};
@@ -522,12 +525,16 @@ const SECRET_PATTERNS = [
   { re: /\bghp_[A-Za-z0-9]{30,}/, name: 'GitHub 令牌' },
   { re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, name: '私钥' },
   { re: /\bAKID[A-Za-z0-9]{12,}/, name: '腾讯云密钥' },
-  { re: /["']?(?:appid|appId)["']?\s*[:=]\s*['"]wx[0-9a-f]{16}['"]/, name: '真实 AppID' },
-  { re: /\b(?:secret|Secret|SECRET)\w*\s*[:=]\s*['"][A-Za-z0-9_-]{16,}['"]/, name: '密钥/secret' }
+  // AppSecret 是真正的敏感数据（官方明确不得出现在小程序包内，泄露需重置）。
+  // 键名可能带 app 前缀、可能带引号，大小写与分隔符不统一，这里统一放宽匹配。
+  {
+    re: /["']?\b(?:app[_-]?secret|secret)\b["']?\s*[:=]\s*["'][A-Za-z0-9_-]{16,}["']/i,
+    name: 'AppSecret / secret'
+  }
 ];
 
 function checkSecrets(files) {
-  section('8. 敏感信息（令牌 / 私钥 / 真实 AppID 不得进仓库）');
+  section('8. 敏感信息（令牌 / 私钥 / AppSecret 不得进仓库；AppID 属公开信息，不拦）');
   let bad = 0;
   for (const abs of files) {
     const r = rel(abs);
@@ -540,17 +547,12 @@ function checkSecrets(files) {
     }
     for (const p of SECRET_PATTERNS) {
       if (p.re.test(code)) {
-        // project.config.json 里出现真实 appid 属于"需要用户自己填"，只警告
-        if (p.name === '真实 AppID' && r === 'project.config.json') {
-          warn('secret', r, '检测到真实 AppID：建议移到 project.private.config.json（已在 .gitignore 中）');
-          continue;
-        }
         bad++;
         error('secret', r, '检测到疑似敏感信息：' + p.name);
       }
     }
   }
-  if (!bad) pass('secret', '未发现令牌 / 私钥 / 密钥');
+  if (!bad) pass('secret', '未发现令牌 / 私钥 / AppSecret');
 
   // .env 类文件不得被提交
   const gitignore = path.join(ROOT, '.gitignore');

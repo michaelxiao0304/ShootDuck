@@ -79,7 +79,7 @@ section('基线：当前仓库应通过');
   const dir = clone();
   const r = runLint(dir);
   check('干净仓库通过校验', r.ok === true, r.errors);
-  check('仅剩 appid 警告（touristappid）', r.warnings.length === 1 && /touristappid/.test(r.warnings[0].message), r.warnings);
+  check('干净仓库零警告（AppID 已配置为真实值）', r.warnings.length === 0, r.warnings);
 }
 
 /* ---------- 1. 语法 ---------- */
@@ -217,7 +217,7 @@ section('5. 配置文件');
 }
 {
   const dir = clone();
-  patch(dir, 'project.config.json', (s) => s.replace('"appid": "touristappid"', '"appid": "wx123"'));
+  patch(dir, 'project.config.json', (s) => s.replace(/"appid":\s*"[^"]*"/, '"appid": "wx123"'));
   const r = runLint(dir);
   check('appid 格式非法被拦下', r.errors.some((e) => e.group === 'config' && /appid/.test(e.message)), r.errors);
 }
@@ -288,12 +288,27 @@ section('8. 敏感信息');
   check('.gitignore 缺少 .env 被拦下', r.errors.some((e) => e.group === 'secret' && /\.env/.test(e.message)), r.errors);
 }
 {
+  // 官方社区明确「AppID 是公开信息，泄露不会带来安全风险」，因此不应被当敏感信息拦下
   const dir = clone();
-  // 假 AppID 用拼接构造，避免本测试文件自身被敏感信息规则命中
-  const fakeAppid = 'wx' + '1234567890abcdef';
-  patch(dir, 'project.config.json', (s) => s.replace('"appid": "touristappid"', '"appid": "' + fakeAppid + '"'));
   const r = runLint(dir);
-  check('project.config.json 里的真实 AppID 只给警告', r.warnings.some((w) => w.group === 'secret'), r.warnings);
+  check('真实 AppID 不被当敏感信息拦下（AppID 属公开信息）',
+    !r.errors.some((e) => e.group === 'secret') && !r.warnings.some((w) => w.group === 'secret'),
+    { errors: r.errors, warnings: r.warnings });
+}
+{
+  // AppSecret 才是真正敏感的数据（官方明确不得出现在小程序包内）
+  const dir = clone();
+  const fakeSecret = '0123456789abcdef' + '0123456789abcdef';
+  patch(dir, 'src/core/events.js', (s) => s + '\nvar appSecret = "' + fakeSecret + '";\n');
+  const r = runLint(dir);
+  check('AppSecret 被拦下', r.errors.some((e) => e.group === 'secret' && /AppSecret/.test(e.message)), r.errors);
+}
+{
+  const dir = clone();
+  const fakeSecret = '0123456789abcdef' + '0123456789abcdef';
+  patch(dir, 'src/core/events.js', (s) => s + '\nvar cfg = { "appSecret": "' + fakeSecret + '" };\n');
+  const r = runLint(dir);
+  check('JSON 形式的 "appSecret" 也被拦下', r.errors.some((e) => e.group === 'secret'), r.errors);
 }
 
 /* ---------- 9. 生成产物 ---------- */
