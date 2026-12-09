@@ -16,52 +16,46 @@ const { validateTables } = require(path.join(ROOT, 'src/config/validator.js'));
 
 const TABLE_NAMES = ['global', 'round', 'score', 'target', 'mode', 'ui', 'text', 'rank', 'audio'];
 
+/** 云函数不能引用目录外文件，需同步进 lib 的玩法核心（相对仓库根） */
+const CLOUD_LIB_FILES = [
+  'src/core/rng.js',
+  'src/config/validator.js',
+  'src/gameplay/rules.js',
+  'src/gameplay/targets.js',
+  'src/gameplay/session.js',
+  'src/gameplay/replay.js',
+  'src/generated/tables.js'
+];
+
 function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 }
 
-function step1Tables() {
+/** 读取并校验全部配置表；校验失败抛错（错误信息逐条列出） */
+function loadTables() {
   const tables = {};
   for (const name of TABLE_NAMES) tables[name] = readJson(`config/${name}.json`);
   const errs = validateTables(tables);
   if (errs.length) {
-    console.error('✗ 配置表校验失败：');
-    errs.forEach((e) => console.error('  - ' + e));
-    process.exit(1);
+    const e = new Error('配置表校验失败：\n  - ' + errs.join('\n  - '));
+    e.details = errs;
+    throw e;
   }
-  const out =
-    '/* 由 tools/build.js 从 config/*.json 生成，请勿手改。改数值只改 config/ 下的表。 */\n' +
-    'module.exports = ' +
-    JSON.stringify(tables, null, 2) +
-    ';\n';
-  const dir = path.join(ROOT, 'src/generated');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'tables.js'), out);
-  console.log('✓ 配置表校验通过，已生成 src/generated/tables.js');
   return tables;
 }
 
-function step2CloudLib() {
-  const libDir = path.join(ROOT, 'cloudfunctions/rank/lib');
-  fs.rmSync(libDir, { recursive: true, force: true });
-  const files = [
-    'src/core/rng.js',
-    'src/config/validator.js',
-    'src/gameplay/rules.js',
-    'src/gameplay/targets.js',
-    'src/gameplay/session.js',
-    'src/gameplay/replay.js',
-    'src/generated/tables.js'
-  ];
-  files.forEach((rel) => {
-    const dest = path.join(libDir, rel.replace(/^src\//, ''));
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), dest);
-  });
-  console.log('✓ 已同步玩法核心到 cloudfunctions/rank/lib');
+/** 生成 src/generated/tables.js 的文件内容（纯函数，不写盘） */
+function renderTables(tables) {
+  return (
+    '/* 由 tools/build.js 从 config/*.json 生成，请勿手改。改数值只改 config/ 下的表。 */\n' +
+    'module.exports = ' +
+    JSON.stringify(tables, null, 2) +
+    ';\n'
+  );
 }
 
-function step3Bundle() {
+/** 生成预览包内容（纯函数，不写盘）；返回 { code, modules } */
+function renderBundle() {
   const modules = new Map();
 
   function resolve(fromAbs, req) {
@@ -114,13 +108,49 @@ function step3Bundle() {
   out += '__req(' + JSON.stringify(entry) + ');\n';
   out += '})();\n';
 
-  const outPath = path.join(ROOT, 'preview/game.bundle.js');
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, out);
-  const kb = (Buffer.byteLength(out) / 1024).toFixed(1);
-  console.log(`✓ 已打包 preview/game.bundle.js（${modules.size} 个模块，${kb} KB）`);
+  return { code: out, modules: modules.size };
 }
 
-step1Tables();
-step2CloudLib();
-step3Bundle();
+/** 写盘三步：配置表 → 云函数 lib → 预览包 */
+function writeAll() {
+  const tables = loadTables();
+  const dir = path.join(ROOT, 'src/generated');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tables.js'), renderTables(tables));
+  console.log('✓ 配置表校验通过，已生成 src/generated/tables.js');
+
+  const libDir = path.join(ROOT, 'cloudfunctions/rank/lib');
+  fs.rmSync(libDir, { recursive: true, force: true });
+  for (const rel of CLOUD_LIB_FILES) {
+    const dest = path.join(libDir, rel.replace(/^src\//, ''));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), dest);
+  }
+  console.log('✓ 已同步玩法核心到 cloudfunctions/rank/lib');
+
+  const bundle = renderBundle();
+  const outPath = path.join(ROOT, 'preview/game.bundle.js');
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, bundle.code);
+  const kb = (Buffer.byteLength(bundle.code) / 1024).toFixed(1);
+  console.log(`✓ 已打包 preview/game.bundle.js（${bundle.modules} 个模块，${kb} KB）`);
+}
+
+module.exports = {
+  ROOT,
+  TABLE_NAMES,
+  CLOUD_LIB_FILES,
+  loadTables,
+  renderTables,
+  renderBundle,
+  writeAll
+};
+
+if (require.main === module) {
+  try {
+    writeAll();
+  } catch (e) {
+    console.error('✗ ' + e.message);
+    process.exit(1);
+  }
+}

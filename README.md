@@ -9,8 +9,10 @@
 
 ```bash
 node tools/build.js           # 导表校验 → 生成 src/generated/tables.js → 同步云函数 lib → 打包预览
-npm test                      # 全量单测（626 项，7 个文件）
+npm run lint                  # 静态校验（替代 IDE 编译期检查，见下）
+npm test                      # 全量单测（669 项，8 个文件）
 npm run coverage              # 全量单测 + 行覆盖率统计（零依赖，基于 Node 内置 V8 覆盖率）
+npm run verify                # build + lint + test 一把跑完
 ```
 
 单测可单独运行：
@@ -24,15 +26,39 @@ npm run coverage              # 全量单测 + 行覆盖率统计（零依赖，
 | `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路 | 107 |
 | `npm run test:rank` | 排行榜数据层、mock 云、开放数据域协议、云函数入口（mock wx-server-sdk） | 95 |
 | `npm run test:main` | 组合根：装配、平台接线、启动参数路由、主循环、启动失败兜底 | 39 |
+| `npm run test:lint` | lint 自测：注入缺陷验证每条静态校验规则真的能报错 | 43 |
 
 当前行覆盖率：`src/` 与 `cloudfunctions/rank/index.js` **3999/3999 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
 所有单测均在 Node 中运行：平台能力用 mock（`tools/helpers/fake.js` 提供假画布 / 假 WebAudio / 假 DOM / 假 wx），
 **不发真实网络请求、不依赖微信环境**。微信端真机行为仍需在开发者工具中验证（见 `TODO.md`）。
 
+## 没有开发者工具时怎么拦错（`npm run lint`）
+
+官方开发者工具只有 Windows / macOS 版，Linux 环境（含 CI）装不了；`miniprogram-ci` 可脱离 IDE 上传/预览，
+但需要代码上传密钥，不适合每次提交都跑。`tools/lint.js` 用零依赖脚本复刻了 IDE「编译」阶段真正会做的检查：
+
+| 检查 | 说明 |
+|---|---|
+| 语法解析 | `vm.Script` 编译全部 JS（等价 `node --check`，带行列号） |
+| 模块解析 | require 目标存在；**主域与开放数据域不得互相 require**（官方限制） |
+| ES5 约束 | `src/` 与 `game.js` 必须是 ES5（不依赖 IDE 的 es6 降级，保证降级产物与单测行为一致） |
+| 包体积 | 按 `packOptions.ignore` 计算实际进包文件，主包上限 4MB |
+| 配置文件 | `compileType` 必须为 `minigame`、`cloudfunctionRoot` 必须存在、横屏、`disableSetUserStorageFromMiniProgram`、es6/enhance 一致、appid 格式 |
+| 开放数据域 API | 只允许官方白名单内的 API（`wx.request`、`wx.getWindowInfo` 等会被拦下） |
+| 平台分层 | 业务代码不得直调 `wx.` / `tt.`（必须经 `src/platform`） |
+| 敏感信息 | GitHub 令牌 / 私钥 / 密钥 / 真实 AppID 不得进仓库 |
+| 生成产物 | `tables.js`、云函数 `lib/`、预览包必须与源一致（改了源码忘 build 会被拦下） |
+
+`npm run lint:fix` 会自动重写不一致的生成产物。规则本身由 `npm run test:lint` 验证（往副本里注入 40+ 种缺陷，
+确认每条规则都能报出来），避免"规则写错但因为仓库干净而一直通过"。
+
+GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时自动跑 build + lint + 单测 + 覆盖率（要求 ≥ 90%），
+并校验生成产物已提交。
+
 - **网页预览**：直接用浏览器打开 `preview/index.html`（纯静态、零依赖；手机横屏体验最佳）。
   调试参数：`?scene=play&mode=A&seed=123`、`?scene=rank`。
-- **微信小游戏**：用微信开发者工具导入本目录（`compileType: game`），在 `project.config.json`
-  填入自己的 AppID；云开发需开通环境并部署 `cloudfunctions/rank`。
+- **微信小游戏**：用微信开发者工具导入本目录（`compileType: minigame`），在 `project.private.config.json`
+  填入自己的 AppID（该文件已被 `.gitignore` 忽略，不会提交）；云开发需开通环境并部署 `cloudfunctions/rank`。
 
 ## 目录结构
 

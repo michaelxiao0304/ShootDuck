@@ -19,7 +19,8 @@ const FILES = [
   'tools/test-render.js', // 渲染（形状 / 字体 / 精灵 / 背景 / HUD）+ 音频 + UI 组件
   'tools/test-scene.js', // 场景管理 + 标题 / 对局 / 结算 / 排行榜场景
   'tools/test-rank.js', // 排行榜数据层 + mock 云 + 开放数据域 + 云函数入口
-  'tools/test-main.js' // 组合根：装配、平台接线、启动参数、主循环、启动失败兜底
+  'tools/test-main.js', // 组合根：装配、平台接线、启动参数、主循环、启动失败兜底
+  'tools/test-lint.js' // lint 自测：验证静态校验规则真的能抓到问题
 ];
 
 let failed = 0;

@@ -6,6 +6,8 @@
   "license": "MIT",
   "scripts": {
     "build": "node tools/build.js",
+    "lint": "node tools/lint.js",
+    "lint:fix": "node tools/lint.js --fix",
     "test": "node tools/test-all.js",
     "test:logic": "node tools/test-logic.js",
     "test:framework": "node tools/test-framework.js",
@@ -14,6 +16,8 @@
     "test:scene": "node tools/test-scene.js",
     "test:rank": "node tools/test-rank.js",
     "test:main": "node tools/test-main.js",
-    "coverage": "rm -rf /tmp/sd-cov && NODE_V8_COVERAGE=/tmp/sd-cov node tools/test-all.js && node tools/coverage.js"
+    "test:lint": "node tools/test-lint.js",
+    "coverage": "rm -rf /tmp/sd-cov && NODE_V8_COVERAGE=/tmp/sd-cov node tools/test-all.js && node tools/coverage.js",
+    "verify": "node tools/build.js && node tools/lint.js && node tools/test-all.js"
   }
 }
