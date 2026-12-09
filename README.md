@@ -9,9 +9,25 @@
 
 ```bash
 node tools/build.js           # 导表校验 → 生成 src/generated/tables.js → 同步云函数 lib → 打包预览
-node tools/test-logic.js      # 玩法逻辑自测（53 项）
-node tools/test-framework.js  # 框架层自测（39 项：主循环 / 布局换算 / 云函数 lib / 分层约束）
+npm test                      # 全量单测（626 项，7 个文件）
+npm run coverage              # 全量单测 + 行覆盖率统计（零依赖，基于 Node 内置 V8 覆盖率）
 ```
+
+单测可单独运行：
+
+| 命令 | 覆盖内容 | 项数 |
+|---|---|---|
+| `npm run test:logic` | 玩法逻辑、配置表校验、数值表、防作弊重放 | 53 |
+| `npm run test:framework` | 固定步长主循环、事件总线、横屏布局换算、云函数 lib、分层约束 | 39 |
+| `npm run test:platform` | 平台适配层（wx / web 全接口与降级）、存档、配置加载、随机数 | 148 |
+| `npm run test:render` | 像素形状、点阵字体、精灵烘焙与缓存、分层背景、HUD、音频合成、UI 组件 | 145 |
+| `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路 | 107 |
+| `npm run test:rank` | 排行榜数据层、mock 云、开放数据域协议、云函数入口（mock wx-server-sdk） | 95 |
+| `npm run test:main` | 组合根：装配、平台接线、启动参数路由、主循环、启动失败兜底 | 39 |
+
+当前行覆盖率：`src/` 与 `cloudfunctions/rank/index.js` **3999/3999 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
+所有单测均在 Node 中运行：平台能力用 mock（`tools/helpers/fake.js` 提供假画布 / 假 WebAudio / 假 DOM / 假 wx），
+**不发真实网络请求、不依赖微信环境**。微信端真机行为仍需在开发者工具中验证（见 `TODO.md`）。
 
 - **网页预览**：直接用浏览器打开 `preview/index.html`（纯静态、零依赖；手机横屏体验最佳）。
   调试参数：`?scene=play&mode=A&seed=123`、`?scene=rank`。
@@ -35,7 +51,7 @@ src/
   rank/         排行榜数据层（开放数据域桥接、云函数调用、网页 mock）
   openDataContext/  开放数据域独立工程（好友榜绘制）
 cloudfunctions/rank/   云函数：提交（重放校验 + 写托管数据）/ 查询
-tools/         构建与自测脚本
+tools/         构建、自测脚本与覆盖率统计（helpers/fake.js 为测试用假画布 / 假平台）
 preview/       网页预览（index.html + game.bundle.js）
 ```
 

@@ -1,0 +1,19 @@
+{
+  "name": "shoot-duck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "《打鸭子》微信小游戏（玩法机制 1:1 + 原创素材）。零运行时依赖，本文件仅用于统一脚本入口。",
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tools/test-all.js",
+    "test:logic": "node tools/test-logic.js",
+    "test:framework": "node tools/test-framework.js",
+    "test:platform": "node tools/test-platform.js",
+    "test:render": "node tools/test-render.js",
+    "test:scene": "node tools/test-scene.js",
+    "test:rank": "node tools/test-rank.js",
+    "test:main": "node tools/test-main.js",
+    "coverage": "rm -rf /tmp/sd-cov && NODE_V8_COVERAGE=/tmp/sd-cov node tools/test-all.js && node tools/coverage.js"
+  }
+}

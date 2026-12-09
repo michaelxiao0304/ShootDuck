@@ -213,7 +213,8 @@ wx.onMessage(function (msg) {
   }
 
   if (msg.cmd === 'scroll') {
-    state.scroll += msg.dy || 0;
+    // 主域传的是手指位移：向上拖动 dy 为负，列表应向上滚（scroll 增大）
+    state.scroll -= msg.dy || 0;
     render();
     return;
   }
