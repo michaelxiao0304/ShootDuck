@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    { "id": "r1_10",  "roundFrom": 1,  "roundTo": 10, "passLine": 6,  "speedLevel": 1 },
+    { "id": "r11_12", "roundFrom": 11, "roundTo": 12, "passLine": 7,  "speedLevel": 2 },
+    { "id": "r13_14", "roundFrom": 13, "roundTo": 14, "passLine": 8,  "speedLevel": 2 },
+    { "id": "r15_19", "roundFrom": 15, "roundTo": 19, "passLine": 9,  "speedLevel": 3 },
+    { "id": "r20_99", "roundFrom": 20, "roundTo": 99, "passLine": 10, "speedLevel": 3 }
+  ]
+}

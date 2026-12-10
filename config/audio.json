@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "sfx": {
+    "shot":    { "wave": "noise",    "dur": 0.12, "vol": 0.5 },
+    "hit":     { "wave": "square",   "notes": [880, 660], "noteDur": 0.05, "vol": 0.35 },
+    "escape":  { "wave": "triangle", "notes": [300, 240, 180], "noteDur": 0.08, "vol": 0.3 },
+    "dog":     { "wave": "square",   "notes": [180, 220, 180], "noteDur": 0.07, "vol": 0.3 },
+    "laugh":   { "wave": "square",   "notes": [400, 320, 400, 320], "noteDur": 0.09, "vol": 0.28 },
+    "ui":      { "wave": "square",   "notes": [660], "noteDur": 0.04, "vol": 0.22 },
+    "round":   { "wave": "square",   "notes": [523, 659, 784], "noteDur": 0.09, "vol": 0.32 },
+    "perfect": { "wave": "square",   "notes": [523, 659, 784, 1047, 1319], "noteDur": 0.09, "vol": 0.36 },
+    "over":    { "wave": "triangle", "notes": [392, 330, 262, 196], "noteDur": 0.16, "vol": 0.4 }
+  },
+  "bgm": {
+    "wave": "square",
+    "root": 262,
+    "stepSec": 0.19,
+    "vol": 0.2,
+    "pattern": [
+      0, 4, 7, 4, 0, 4, 7, 9,
+      7, 4, 0, 4, 7, null, 7, null,
+      5, 9, 12, 9, 5, 9, 12, 14,
+      12, 9, 5, 9, 12, null, 12, null,
+      0, 4, 7, 12, 11, 9, 7, 4,
+      5, 7, 9, 7, 5, 4, 2, 0,
+      0, 4, 7, 4, 9, 7, 4, 2,
+      0, null, 0, null, 0, null, null, null
+    ]
+  }
+}

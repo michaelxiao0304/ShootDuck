@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "core": { "w": 256, "h": 240 },
+  "field": {
+    "skyTop": 12,
+    "horizonY": 150,
+    "grassTopY": 168,
+    "spawnY": 172,
+    "spawnXMin": 28,
+    "spawnXMax": 228,
+    "spawnDirIds": ["NE", "N", "NW"],
+    "escapeDirIds": ["NE", "N", "NW"],
+    "noDownBelowY": 126,
+    "clayStartXMin": 96,
+    "clayStartXMax": 160,
+    "clayStartY": 158,
+    "clayEndXMin": 16,
+    "clayEndXMax": 240,
+    "clayEndYMin": 24,
+    "clayEndYMax": 118
+  },
+  "loop": { "stepHz": 60, "maxDeltaMs": 250 },
+  "render": {
+    "maxPixelRatio": 3,
+    "minUiTouchPx": 44,
+    "safeInsetFallback": 12,
+    "capsuleGapPx": 8
+  },
+  "audio": { "bgmVolume": 0.3, "sfxVolume": 0.7 },
+  "storage": { "best": "sd_best", "mute": "sd_mute" },
+  "session": {
+    "targetsPerRound": 10,
+    "introFrames": 100,
+    "groupIntroFrames": 56,
+    "groupShowFrames": 84,
+    "groupShowFramesNoDog": 30,
+    "roundResultFrames": 160,
+    "maxRounds": 99,
+    "maxFrames": 216000,
+    "goodEveryRounds": 10
+  }
+}

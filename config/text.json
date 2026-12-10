@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "title": "打鸭子",
+  "subtitle": "SHOOT DUCK",
+  "modeName": {
+    "A": "GAME A · 单鸭",
+    "B": "GAME B · 双鸭",
+    "C": "GAME C · 泥鸽"
+  },
+  "modeTip": {
+    "A": "每组 1 只鸭 · 3 发子弹",
+    "B": "每组 2 只鸭 · 共用 3 发",
+    "C": "每组 2 个泥鸽 · 共用 3 发"
+  },
+  "bestLabel": "最高",
+  "btn": {
+    "rank": "排行榜",
+    "mute": "音效：开",
+    "unmute": "音效：关",
+    "pause": "暂停",
+    "resume": "继续",
+    "quit": "退出",
+    "retry": "再来一局",
+    "back": "返回",
+    "close": "关闭",
+    "friendTab": "好友榜",
+    "globalTab": "全服榜",
+    "authorize": "授权好友互动",
+    "retryLoad": "重试"
+  },
+  "pauseTitle": "暂停",
+  "resultTitle": "本局结束",
+  "newRecord": "新纪录！",
+  "scoreLabel": "得分",
+  "roundLabel": "到达轮次",
+  "hitLabel": "命中总数",
+  "modeLabel": "模式",
+  "rank": {
+    "loading": "加载中…",
+    "emptyFriend": "还没有好友上榜，快去邀请吧",
+    "emptyGlobal": "榜单暂无数据",
+    "error": "加载失败",
+    "needAuth": "授权后可查看好友排名",
+    "myRank": "我的排名",
+    "notRanked": "未上榜",
+    "friendDelay": "部分好友可能稍后显示",
+    "noScore": "暂无成绩",
+    "submitOk": "成绩已同步到排行榜",
+    "submitFail": "排行榜同步失败，可稍后重试",
+    "submitRejected": "成绩未通过校验，未计入排行榜"
+  },
+  "shareTitle": "我在《打鸭子》{mode} 模式拿了 {score} 分，来比比！",
+  "ageTip": "适龄提示：适合 8 周岁及以上玩家",
+  "privacyTip": "打开排行榜时才会申请好友互动授权",
+  "error": {
+    "config": "配置表校验失败",
+    "boot": "启动失败"
+  }
+}
