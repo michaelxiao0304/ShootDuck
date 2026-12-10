@@ -10,11 +10,11 @@
  */
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
-const { validateTables } = require(path.join(ROOT, 'src/config/validator.js'));
-const { createRules } = require(path.join(ROOT, 'src/gameplay/rules.js'));
-const { createSession } = require(path.join(ROOT, 'src/gameplay/session.js'));
-const { replay, verify } = require(path.join(ROOT, 'src/gameplay/replay.js'));
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
+const { validateTables } = require(path.join(ROOT, 'game', 'src/config/validator.js'));
+const { createRules } = require(path.join(ROOT, 'game', 'src/gameplay/rules.js'));
+const { createSession } = require(path.join(ROOT, 'game', 'src/gameplay/session.js'));
+const { replay, verify } = require(path.join(ROOT, 'game', 'src/gameplay/replay.js'));
 
 let pass = 0;
 let fail = 0;

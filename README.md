@@ -8,9 +8,9 @@
 ## 快速开始
 
 ```bash
-node tools/build.js           # 导表校验 → 生成 src/generated/tables.js → 同步云函数 lib → 打包预览
+node tools/build.js           # 导表校验 → 生成 game/src/generated/tables.js → 同步云函数 lib → 打包预览
 npm run lint                  # 静态校验（替代 IDE 编译期检查，见下）
-npm test                      # 全量单测（669 项，8 个文件）
+npm test                      # 全量单测（8 个文件）
 npm run coverage              # 全量单测 + 行覆盖率统计（零依赖，基于 Node 内置 V8 覆盖率）
 npm run verify                # build + lint + test 一把跑完
 ```
@@ -21,14 +21,14 @@ npm run verify                # build + lint + test 一把跑完
 |---|---|---|
 | `npm run test:logic` | 玩法逻辑、配置表校验、数值表、防作弊重放 | 53 |
 | `npm run test:framework` | 固定步长主循环、事件总线、横屏布局换算、云函数 lib、分层约束 | 39 |
-| `npm run test:platform` | 平台适配层（wx / web 全接口与降级）、存档、配置加载、随机数 | 148 |
+| `npm run test:platform` | 平台适配层（wx / web 全接口与降级）、存档、配置加载、随机数 | 155 |
 | `npm run test:render` | 像素形状、点阵字体、精灵烘焙与缓存、分层背景、HUD、音频合成、UI 组件 | 145 |
-| `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路 | 107 |
+| `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路 | 113 |
 | `npm run test:rank` | 排行榜数据层、mock 云、开放数据域协议、云函数入口（mock wx-server-sdk） | 95 |
 | `npm run test:main` | 组合根：装配、平台接线、启动参数路由、主循环、启动失败兜底 | 39 |
-| `npm run test:lint` | lint 自测：注入缺陷验证每条静态校验规则真的能报错 | 43 |
+| `npm run test:lint` | lint 自测：注入缺陷验证每条静态校验规则真的能报错 | 46 |
 
-当前行覆盖率：`src/` 与 `cloudfunctions/rank/index.js` **3999/3999 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
+当前行覆盖率：`game/src/` 与 `cloudfunctions/rank/index.js` **4120/4120 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
 所有单测均在 Node 中运行：平台能力用 mock（`tools/helpers/fake.js` 提供假画布 / 假 WebAudio / 假 DOM / 假 wx），
 **不发真实网络请求、不依赖微信环境**。微信端真机行为仍需在开发者工具中验证（见 `TODO.md`）。
 
@@ -41,11 +41,11 @@ npm run verify                # build + lint + test 一把跑完
 |---|---|
 | 语法解析 | `vm.Script` 编译全部 JS（等价 `node --check`，带行列号） |
 | 模块解析 | require 目标存在；**主域与开放数据域不得互相 require**（官方限制） |
-| ES5 约束 | `src/` 与 `game.js` 必须是 ES5（不依赖 IDE 的 es6 降级，保证降级产物与单测行为一致） |
-| 包体积 | 按 `packOptions.ignore` 计算实际进包文件，主包上限 4MB |
-| 配置文件 | `compileType` 必须为 `minigame`、`cloudfunctionRoot` 必须存在、横屏、`disableSetUserStorageFromMiniProgram`、es6/enhance 一致、appid 格式 |
+| ES5 约束 | `game/src/` 与 `game.js` 必须是 ES5（不依赖 IDE 的 es6 降级，保证降级产物与单测行为一致） |
+| 包体积 | 只统计 `miniprogramRoot`（`game/`）内的文件，主包上限 4MB |
+| 配置文件 | `compileType` 必须为 `minigame`、`miniprogramRoot` 必须存在且含 `game.js`、**云函数目录必须位于 `miniprogramRoot` 之外**、`cloudfunctionRoot` 必须存在、横屏、`disableSetUserStorageFromMiniProgram`、es6/enhance 一致、appid 格式 |
 | 开放数据域 API | 只允许官方白名单内的 API（`wx.request`、`wx.getWindowInfo` 等会被拦下） |
-| 平台分层 | 业务代码不得直调 `wx.` / `tt.`（必须经 `src/platform`） |
+| 平台分层 | 业务代码不得直调 `wx.` / `tt.`（必须经 `game/src/platform`） |
 | 敏感信息 | GitHub 令牌 / 私钥 / **AppSecret** 不得进仓库（AppID 属公开信息，不拦） |
 | 生成产物 | `tables.js`、云函数 `lib/`、预览包必须与源一致（改了源码忘 build 会被拦下） |
 
@@ -65,23 +65,30 @@ GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时自动跑 build +
 ## 目录结构
 
 ```
-game.js / game.json / project.config.json   小游戏入口与配置（横屏、开放数据域、禁止前端写托管数据）
+project.config.json                        工程配置：miniprogramRoot=game/、cloudfunctionRoot=cloudfunctions/
+game/                                      小游戏运行根（miniprogramRoot）
+  game.js / game.json                      小游戏入口与配置（横屏、开放数据域、禁止前端写托管数据）
+  src/
+    core/         固定步长主循环、事件总线、可设种子随机数
+    platform/     平台适配层：wx.js（微信）/ web.js（网页 mock），业务层零 wx.* 直调
+    layout/       横屏布局：4:3 核心区整数倍缩放 + 四周延展区 + 安全区归一化 + 触摸换算
+    config/       配置表加载与校验（构建期与运行期共用）
+    gameplay/     玩法逻辑（纯逻辑、零平台依赖）：规则查询、目标飞行、回合机、重放校验
+    render/       原创像素素材、点阵字体、背景、HUD
+    audio/        8-bit 音频实时合成
+    ui/ scene/    UI 组件与场景（标题 / 对局 / 结算 / 排行榜）
+    rank/         排行榜数据层（开放数据域桥接、云函数调用、网页 mock）
+    openDataContext/  开放数据域独立工程（好友榜绘制）
 config/                                     配置表（数值、文案、UI、音频、排行榜）—— 改数值只改这里
-src/
-  core/         固定步长主循环、事件总线、可设种子随机数
-  platform/     平台适配层：wx.js（微信）/ web.js（网页 mock），业务层零 wx.* 直调
-  layout/       横屏布局：4:3 核心区整数倍缩放 + 四周延展区 + 安全区归一化 + 触摸换算
-  config/       配置表加载与校验（构建期与运行期共用）
-  gameplay/     玩法逻辑（纯逻辑、零平台依赖）：规则查询、目标飞行、回合机、重放校验
-  render/       原创像素素材、点阵字体、背景、HUD
-  audio/        8-bit 音频实时合成
-  ui/ scene/    UI 组件与场景（标题 / 对局 / 结算 / 排行榜）
-  rank/         排行榜数据层（开放数据域桥接、云函数调用、网页 mock）
-  openDataContext/  开放数据域独立工程（好友榜绘制）
-cloudfunctions/rank/   云函数：提交（重放校验 + 写托管数据）/ 查询
+cloudfunctions/rank/                       云函数：提交（重放校验 + 写托管数据）/ 查询
 tools/         构建、自测脚本与覆盖率统计（helpers/fake.js 为测试用假画布 / 假平台）
 preview/       网页预览（index.html + game.bundle.js）
 ```
+
+> **为什么云函数必须在 `game/` 之外**：未声明 `miniprogramRoot` 时，仓库根就是小游戏运行根，
+> 开发者工具会把 `cloudfunctions/` 下的每个文件都当小游戏代码扫一遍，逐个报
+> 「文件 X 在 project.config.json 'cloudfunctionRoot' 指定的目录」告警（9 个文件 = 9 条）。
+> 这个告警没有任何 setting 开关能屏蔽，只能靠目录结构解决。lint 会守住这条约束。
 
 ## 关键设计
 

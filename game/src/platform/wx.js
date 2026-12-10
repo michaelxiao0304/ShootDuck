@@ -3,6 +3,7 @@
 /**
  * 微信小游戏适配器。
  * 所有 API 均来自微信官方文档，调用前已核对：
+ * - wx.createCanvas（小游戏唯一画布 API：首次调用得到上屏画布，之后都是离屏画布）
  * - wx.getWindowInfo / wx.getSystemInfoSync（窗口尺寸、DPR、safeArea）
  * - wx.getMenuButtonBoundingClientRect（胶囊按钮避让）
  * - wx.onTouchStart / onTouchMove / onTouchEnd（clientX/clientY 为逻辑像素）
@@ -13,14 +14,24 @@
  * - wx.authorize({ scope: 'scope.WxFriendInteraction' })（好友互动授权）
  * - wx.vibrateShort / wx.shareAppMessage / wx.setKeepScreenOn
  */
+/**
+ * 上屏画布必须缓存：wx.createCanvas() 首次调用返回上屏画布，之后调用都是离屏画布。
+ * 小游戏没有 wx.getCanvas，重复调用 createCanvas 会把主画布变成离屏，导致黑屏。
+ */
+var screenCanvas = null;
+
+function getCanvas() {
+  if (!screenCanvas) screenCanvas = wx.createCanvas();
+  return screenCanvas;
+}
+
 module.exports = {
   name: 'wx',
 
-  getCanvas: function () {
-    return wx.getCanvas();
-  },
+  getCanvas: getCanvas,
 
   createOffscreenCanvas: function (w, h) {
+    getCanvas(); // 先把上屏画布占住，避免离屏画布抢走首次调用
     var c = wx.createCanvas();
     c.width = w;
     c.height = h;

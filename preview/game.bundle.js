@@ -20,7 +20,7 @@ function __req(id){
   __mods[id](m, m.exports, function(p){ return __req(__resolve(id, p)); });
   return m.exports;
 }
-__mods["src/main.js"] = function(module, exports, require){
+__mods["game/src/main.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -209,7 +209,7 @@ try {
 }
 
 };
-__mods["src/platform/index.js"] = function(module, exports, require){
+__mods["game/src/platform/index.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -217,18 +217,22 @@ __mods["src/platform/index.js"] = function(module, exports, require){
  * 业务代码只依赖这里导出的统一接口，不出现任何 wx.* / wx.cloud.* 调用。
  * - 微信小游戏：platform/wx.js
  * - 网页预览：platform/web.js（全部平台能力用本地 mock 替代）
+ * 判定依据用 wx.createCanvas（小游戏基础库唯一提供的画布 API）：
+ * 小游戏没有 BOM/DOM，也没有 wx.getCanvas，误用它做探测会静默退回 web 适配器，
+ * 进而在小游戏里调用 document.* 直接崩溃。
  */
-var isWx = typeof wx !== 'undefined' && typeof wx.getCanvas === 'function';
+var isWx = typeof wx !== 'undefined' && typeof wx.createCanvas === 'function';
 
 module.exports = isWx ? require('./wx.js') : require('./web.js');
 
 };
-__mods["src/platform/wx.js"] = function(module, exports, require){
+__mods["game/src/platform/wx.js"] = function(module, exports, require){
 'use strict';
 
 /**
  * 微信小游戏适配器。
  * 所有 API 均来自微信官方文档，调用前已核对：
+ * - wx.createCanvas（小游戏唯一画布 API：首次调用得到上屏画布，之后都是离屏画布）
  * - wx.getWindowInfo / wx.getSystemInfoSync（窗口尺寸、DPR、safeArea）
  * - wx.getMenuButtonBoundingClientRect（胶囊按钮避让）
  * - wx.onTouchStart / onTouchMove / onTouchEnd（clientX/clientY 为逻辑像素）
@@ -239,14 +243,24 @@ __mods["src/platform/wx.js"] = function(module, exports, require){
  * - wx.authorize({ scope: 'scope.WxFriendInteraction' })（好友互动授权）
  * - wx.vibrateShort / wx.shareAppMessage / wx.setKeepScreenOn
  */
+/**
+ * 上屏画布必须缓存：wx.createCanvas() 首次调用返回上屏画布，之后调用都是离屏画布。
+ * 小游戏没有 wx.getCanvas，重复调用 createCanvas 会把主画布变成离屏，导致黑屏。
+ */
+var screenCanvas = null;
+
+function getCanvas() {
+  if (!screenCanvas) screenCanvas = wx.createCanvas();
+  return screenCanvas;
+}
+
 module.exports = {
   name: 'wx',
 
-  getCanvas: function () {
-    return wx.getCanvas();
-  },
+  getCanvas: getCanvas,
 
   createOffscreenCanvas: function (w, h) {
+    getCanvas(); // 先把上屏画布占住，避免离屏画布抢走首次调用
     var c = wx.createCanvas();
     c.width = w;
     c.height = h;
@@ -432,7 +446,7 @@ module.exports = {
 };
 
 };
-__mods["src/platform/web.js"] = function(module, exports, require){
+__mods["game/src/platform/web.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -635,7 +649,7 @@ module.exports = {
 };
 
 };
-__mods["src/config/index.js"] = function(module, exports, require){
+__mods["game/src/config/index.js"] = function(module, exports, require){
 'use strict';
 
 var tables = require('../generated/tables.js');
@@ -657,7 +671,7 @@ function loadTables() {
 module.exports = { loadTables: loadTables, tables: tables };
 
 };
-__mods["src/generated/tables.js"] = function(module, exports, require){
+__mods["game/src/generated/tables.js"] = function(module, exports, require){
 /* 由 tools/build.js 从 config/*.json 生成，请勿手改。改数值只改 config/ 下的表。 */
 module.exports = {
   "global": {
@@ -1049,8 +1063,7 @@ module.exports = {
         "groupsPerRound": 10,
         "shotsPerGroup": 3,
         "targetKind": "duck",
-        "hasDog": true,
-        "skyFlashOnEscape": true
+        "hasDog": true
       },
       {
         "id": "B",
@@ -1058,8 +1071,7 @@ module.exports = {
         "groupsPerRound": 5,
         "shotsPerGroup": 3,
         "targetKind": "duck",
-        "hasDog": true,
-        "skyFlashOnEscape": false
+        "hasDog": true
       },
       {
         "id": "C",
@@ -1067,8 +1079,7 @@ module.exports = {
         "groupsPerRound": 5,
         "shotsPerGroup": 3,
         "targetKind": "clay",
-        "hasDog": false,
-        "skyFlashOnEscape": false
+        "hasDog": false
       }
     ]
   },
@@ -1083,7 +1094,6 @@ module.exports = {
         "#9dd4fa",
         "#bce2fc"
       ],
-      "skyFlash": "#f7b6c8",
       "cloud": "#ffffff",
       "hillFar": "#6aa87a",
       "hill": "#3f7d4a",
@@ -1105,6 +1115,9 @@ module.exports = {
       "hitEmpty": "#3a3a3a",
       "missMark": "#ff5a4a",
       "floatScore": "#ffffff",
+      "escapeTipBg": "#ffffff",
+      "escapeTipText": "#2c2b3a",
+      "feather": "#ffffff",
       "dogBody": "#c8894a",
       "dogDark": "#7a4a22",
       "dogLight": "#f2d6a8",
@@ -1132,13 +1145,23 @@ module.exports = {
       "shotMarkFrames": 14,
       "shakeFrames": 8,
       "shakeAmp": 2,
-      "skyFlashFrames": 45,
       "flapFrames": 6,
       "dogWalkCycleFrames": 8,
       "dogRiseFrames": 12,
       "dogPoseCycleFrames": 10,
-      "resultDelayFrames": 90,
-      "bannerMinFrames": 40
+      "resultDelayFrames": 90
+    },
+    "escape": {
+      "tipFrames": 80,
+      "tipFadeFrames": 20,
+      "tipFontPx": 9,
+      "tipPadX": 4,
+      "tipPadY": 2,
+      "tipOffsetY": 12,
+      "featherCount": 4,
+      "featherFrames": 55,
+      "featherFall": 0.35,
+      "featherSpread": 0.25
     },
     "hud": {
       "panelY": 200,
@@ -1168,7 +1191,6 @@ module.exports = {
       "fail": "FAIL",
       "perfect": "PERFECT!!",
       "good": "GOOD!!",
-      "flyAway": "FLY AWAY",
       "gameOver": "GAME OVER",
       "clear": "ALL CLEAR",
       "passLine": "PASS LINE"
@@ -1193,6 +1215,12 @@ module.exports = {
       "C": "每组 2 个泥鸽 · 共用 3 发"
     },
     "bestLabel": "最高",
+    "escapeTips": [
+      "飞走啦~",
+      "溜了溜了~",
+      "拜拜~",
+      "跑掉了~"
+    ],
     "btn": {
       "rank": "排行榜",
       "mute": "音效：开",
@@ -1413,7 +1441,7 @@ module.exports = {
 };
 
 };
-__mods["src/config/validator.js"] = function(module, exports, require){
+__mods["game/src/config/validator.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -1634,8 +1662,8 @@ function validateTables(t) {
       }
       if (!isInt(m.shotsPerGroup) || m.shotsPerGroup < 1) errs.push('mode.' + m.id + ': shotsPerGroup 非法');
       if (m.targetKind !== 'duck' && m.targetKind !== 'clay') errs.push('mode.' + m.id + ': targetKind 必须是 duck/clay');
-      if (typeof m.hasDog !== 'boolean' || typeof m.skyFlashOnEscape !== 'boolean') {
-        errs.push('mode.' + m.id + ': hasDog/skyFlashOnEscape 必须为布尔');
+      if (typeof m.hasDog !== 'boolean') {
+        errs.push('mode.' + m.id + ': hasDog 必须为布尔');
       }
       if (!t.text || !t.text.modeName || !t.text.modeName[m.id]) errs.push('text.modeName 缺少模式 -> ' + m.id);
     });
@@ -1645,8 +1673,25 @@ function validateTables(t) {
   if (!t.ui || !t.ui.colors || !t.ui.anim || !t.ui.hud || !t.ui.layout || !t.ui.banner || !t.ui.font) {
     errs.push('ui 表缺少 colors/anim/hud/layout/banner/font');
   }
+  if (!t.ui || !t.ui.escape) {
+    errs.push('ui 表缺少 escape（鸭子逃走提示参数）');
+  } else {
+    var esc = t.ui.escape;
+    ['tipFrames', 'tipFadeFrames', 'tipFontPx', 'tipPadX', 'tipPadY', 'tipOffsetY', 'featherCount'].forEach(function (k) {
+      if (!isInt(esc[k]) || esc[k] < 1) errs.push('ui.escape.' + k + ' 必须为正整数');
+    });
+    if (!isInt(esc.featherFrames) || esc.featherFrames < 1) errs.push('ui.escape.featherFrames 必须为正整数');
+    if (!isNum(esc.featherFall) || esc.featherFall <= 0) errs.push('ui.escape.featherFall 必须为正数');
+    if (!isNum(esc.featherSpread) || esc.featherSpread < 0) errs.push('ui.escape.featherSpread 必须为非负数');
+    if (esc.tipFadeFrames > esc.tipFrames) errs.push('ui.escape.tipFadeFrames 不能大于 tipFrames');
+  }
   if (!t.text || typeof t.text.title !== 'string' || !t.text.btn || !t.text.rank) {
     errs.push('text 表缺少 title/btn/rank');
+  }
+  if (!t.text || !Array.isArray(t.text.escapeTips) || !t.text.escapeTips.length) {
+    errs.push('text 表缺少 escapeTips（鸭子逃走提示文案）');
+  } else if (!t.text.escapeTips.every(function (s) { return typeof s === 'string' && s.length > 0; })) {
+    errs.push('text.escapeTips 必须全为非空字符串');
   }
   if (!t.rank || !t.rank.storageKey || !t.rank.cloudFunction || !isInt(t.rank.pageSize)) {
     errs.push('rank 表缺少 storageKey/cloudFunction/pageSize');
@@ -1661,7 +1706,7 @@ function validateTables(t) {
 module.exports = { validateTables: validateTables };
 
 };
-__mods["src/layout/viewport.js"] = function(module, exports, require){
+__mods["game/src/layout/viewport.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -1822,7 +1867,7 @@ function createViewport(platform, tables) {
 module.exports = { createViewport: createViewport };
 
 };
-__mods["src/core/loop.js"] = function(module, exports, require){
+__mods["game/src/core/loop.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -1889,7 +1934,7 @@ function createLoop(opts) {
 module.exports = { createLoop: createLoop };
 
 };
-__mods["src/core/events.js"] = function(module, exports, require){
+__mods["game/src/core/events.js"] = function(module, exports, require){
 'use strict';
 
 /** 极简事件总线：框架层内部解耦用（场景、音频、埋点）。 */
@@ -1918,7 +1963,7 @@ function createBus() {
 module.exports = { createBus: createBus };
 
 };
-__mods["src/save/store.js"] = function(module, exports, require){
+__mods["game/src/save/store.js"] = function(module, exports, require){
 'use strict';
 
 /** 本地存档：各模式最高分 + 静音开关（键名来自配置表）。 */
@@ -1974,7 +2019,7 @@ function createSave(platform, tables) {
 module.exports = { createSave: createSave };
 
 };
-__mods["src/audio/synth.js"] = function(module, exports, require){
+__mods["game/src/audio/synth.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -2097,7 +2142,7 @@ function createAudio(platform, tables, save) {
 module.exports = { createAudio: createAudio };
 
 };
-__mods["src/render/sprites.js"] = function(module, exports, require){
+__mods["game/src/render/sprites.js"] = function(module, exports, require){
 'use strict';
 
 var shapes = require('./shapes.js');
@@ -2291,7 +2336,7 @@ function createSprites(platform, tables) {
 module.exports = { createSprites: createSprites };
 
 };
-__mods["src/render/shapes.js"] = function(module, exports, require){
+__mods["game/src/render/shapes.js"] = function(module, exports, require){
 'use strict';
 
 /** 像素绘制基础形状：全部按 1 逻辑像素 = 1 格绘制，保证复古颗粒感。 */
@@ -2319,7 +2364,7 @@ function rect(ctx, x, y, w, h, color) {
 module.exports = { ellipse: ellipse, rect: rect };
 
 };
-__mods["src/render/background.js"] = function(module, exports, require){
+__mods["game/src/render/background.js"] = function(module, exports, require){
 'use strict';
 
 var shapes = require('./shapes.js');
@@ -2459,7 +2504,7 @@ function createBackground(platform, tables) {
 module.exports = { createBackground: createBackground };
 
 };
-__mods["src/render/hud.js"] = function(module, exports, require){
+__mods["game/src/render/hud.js"] = function(module, exports, require){
 'use strict';
 
 var font = require('./font.js');
@@ -2512,7 +2557,7 @@ function createHud(tables) {
 module.exports = { createHud: createHud };
 
 };
-__mods["src/render/font.js"] = function(module, exports, require){
+__mods["game/src/render/font.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -2615,7 +2660,7 @@ function drawCentered(ctx, text, cx, y, color, scale) {
 module.exports = { draw: draw, drawCentered: drawCentered, measure: measure, CHAR_W: CHAR_W, CHAR_H: CHAR_H };
 
 };
-__mods["src/ui/widgets.js"] = function(module, exports, require){
+__mods["game/src/ui/widgets.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -2718,7 +2763,7 @@ function createUI(tables) {
 module.exports = { createUI: createUI };
 
 };
-__mods["src/scene/manager.js"] = function(module, exports, require){
+__mods["game/src/scene/manager.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -2807,7 +2852,7 @@ function createSceneManager(app) {
 module.exports = { createSceneManager: createSceneManager };
 
 };
-__mods["src/rank/index.js"] = function(module, exports, require){
+__mods["game/src/rank/index.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -2891,7 +2936,7 @@ function createRank(app, mockCloud) {
 module.exports = { createRank: createRank };
 
 };
-__mods["src/rank/mockCloud.js"] = function(module, exports, require){
+__mods["game/src/rank/mockCloud.js"] = function(module, exports, require){
 'use strict';
 
 var verify = require('../gameplay/replay.js').verify;
@@ -2998,7 +3043,7 @@ module.exports = {
 };
 
 };
-__mods["src/gameplay/replay.js"] = function(module, exports, require){
+__mods["game/src/gameplay/replay.js"] = function(module, exports, require){
 'use strict';
 
 var createSession = require('./session.js').createSession;
@@ -3044,7 +3089,7 @@ function verify(tables, record) {
 module.exports = { replay: replay, verify: verify };
 
 };
-__mods["src/gameplay/session.js"] = function(module, exports, require){
+__mods["game/src/gameplay/session.js"] = function(module, exports, require){
 'use strict';
 
 var createRng = require('../core/rng.js').createRng;
@@ -3288,7 +3333,7 @@ function createSession(tables, modeId, seed) {
 module.exports = { createSession: createSession };
 
 };
-__mods["src/core/rng.js"] = function(module, exports, require){
+__mods["game/src/core/rng.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -3325,7 +3370,7 @@ function createRng(seed) {
 module.exports = { createRng: createRng };
 
 };
-__mods["src/gameplay/rules.js"] = function(module, exports, require){
+__mods["game/src/gameplay/rules.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -3394,7 +3439,7 @@ function createRules(tables) {
 module.exports = { createRules: createRules };
 
 };
-__mods["src/gameplay/targets.js"] = function(module, exports, require){
+__mods["game/src/gameplay/targets.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -3583,7 +3628,7 @@ function createTargetSystem(tables) {
 module.exports = { createTargetSystem: createTargetSystem };
 
 };
-__mods["src/scene/title.js"] = function(module, exports, require){
+__mods["game/src/scene/title.js"] = function(module, exports, require){
 'use strict';
 
 /** 标题页：三个模式入口 + 排行榜 + 音效开关 + 各模式最高分。 */
@@ -3709,7 +3754,7 @@ function createTitleScene(app) {
 module.exports = { createTitleScene: createTitleScene };
 
 };
-__mods["src/scene/play.js"] = function(module, exports, require){
+__mods["game/src/scene/play.js"] = function(module, exports, require){
 'use strict';
 
 var font = require('../render/font.js');
@@ -3724,6 +3769,8 @@ function createPlayScene(app, params) {
   var C = tables.ui.colors;
   var A = tables.ui.anim;
   var B = tables.ui.banner;
+  var E = tables.ui.escape;
+  var F = tables.ui.font;
   var L = tables.ui.layout;
   var H = tables.ui.hud;
   var core = tables.global.core;
@@ -3736,7 +3783,6 @@ function createPlayScene(app, params) {
   var floats = [];
   var marks = [];
   var shake = 0;
-  var flash = 0;
   var banner = null;
   var dog = null;
   var lastLandX = core.w / 2;
@@ -3744,6 +3790,9 @@ function createPlayScene(app, params) {
   var buttons = [];
   var popupButtons = [];
   var popup = null;
+  var tips = [];
+  var feathers = [];
+  var tipSeq = 0;
 
   function newSeed() {
     return Math.floor(Math.random() * 2147483647) + 1;
@@ -3751,6 +3800,42 @@ function createPlayScene(app, params) {
 
   function setBanner(text, sub, frames) {
     banner = { text: text, sub: sub || '', frames: frames };
+  }
+
+  /** 找到刚触发逃走的那只鸭子（事件只带坐标，取距离最近且正在逃走的） */
+  function findEscaping(x, y) {
+    var best = null;
+    var bestD = 1e9;
+    for (var i = 0; i < session.targets.length; i++) {
+      var t = session.targets[i];
+      if (t.kind !== 'duck' || !t.escaping || t.state !== 'fly') continue;
+      var d = Math.abs(t.x - x) + Math.abs(t.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /** 鸭子逃走：头顶冒出一个小气泡 + 飘落几片羽毛（不刷屏、不放大字） */
+  function spawnEscapeTip(e) {
+    tips.push({
+      target: findEscaping(e.x, e.y),
+      x: e.x,
+      y: e.y,
+      frames: E.tipFrames,
+      text: T.escapeTips[tipSeq % T.escapeTips.length]
+    });
+    tipSeq++;
+    for (var i = 0; i < E.featherCount; i++) {
+      feathers.push({
+        x: e.x,
+        y: e.y,
+        vx: (i - (E.featherCount - 1) / 2) * E.featherSpread,
+        frames: E.featherFrames
+      });
+    }
   }
 
   function drain() {
@@ -3780,9 +3865,8 @@ function createPlayScene(app, params) {
           app.audio.play('hit');
           break;
         case 'flyAway':
-          if (session.mode.skyFlashOnEscape) flash = A.skyFlashFrames;
           app.audio.play('escape');
-          setBanner(B.flyAway, '', A.bannerMinFrames);
+          spawnEscapeTip(e);
           break;
         case 'land':
           lastLandX = e.x;
@@ -3924,19 +4008,59 @@ function createPlayScene(app, params) {
     if (banner.sub) font.drawCentered(ctx, banner.sub, core.w / 2, y + 20, C.uiText, 1);
   }
 
+  /**
+   * 逃走提示：鸭子头顶的小气泡（跟随鸭子、贴边时夹在画面内、末尾淡出）+ 飘落的羽毛。
+   * 刻意做小：不再整屏刷色、不再放大字，只提示"这只跑了"。
+   */
+  function drawEscapeTips(ctx) {
+    var i;
+    for (i = 0; i < feathers.length; i++) {
+      var f = feathers[i];
+      ctx.globalAlpha = f.frames < 12 ? f.frames / 12 : 1;
+      ctx.fillStyle = C.feather;
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 1);
+    }
+    for (i = 0; i < tips.length; i++) {
+      var tp = tips[i];
+      ctx.font = 'bold ' + E.tipFontPx + 'px ' + F.family;
+      var w = Math.ceil(ctx.measureText(tp.text).width) + E.tipPadX * 2;
+      var h = E.tipFontPx + E.tipPadY * 2;
+      var bx = Math.round(tp.x - w / 2);
+      var by = Math.round(tp.y - E.tipOffsetY - h);
+      if (bx < 1) bx = 1;
+      if (bx > core.w - w - 1) bx = core.w - w - 1;
+      if (by < 1) by = 1;
+      if (by > H.panelY - h - 1) by = H.panelY - h - 1;
+
+      ctx.globalAlpha = tp.frames < E.tipFadeFrames ? tp.frames / E.tipFadeFrames : 1;
+      app.ui.roundRect(ctx, bx, by, w, h, 3);
+      ctx.fillStyle = C.escapeTipBg;
+      ctx.fill();
+      // 气泡小尾巴：指向鸭子（气泡被夹到边缘时尾巴跟着收回气泡内）
+      var cx = Math.round(tp.x);
+      if (cx < bx + 3) cx = bx + 3;
+      if (cx > bx + w - 4) cx = bx + w - 4;
+      ctx.fillRect(cx - 1, by + h, 3, 1);
+      app.ui.label(ctx, tp.text, bx + w / 2, by + h / 2, E.tipFontPx, C.escapeTipText, 'center');
+    }
+    ctx.globalAlpha = 1;
+  }
+
   return {
     enter: function () {
       session = app.newSession(params.mode, params.seed || newSeed());
       floats = [];
       marks = [];
       shake = 0;
-      flash = 0;
       banner = null;
       dog = null;
       paused = false;
       overFrames = 0;
       lastHitType = null;
       lastLandX = core.w / 2;
+      tips = [];
+      feathers = [];
+      tipSeq = 0;
       layout();
       drain();
       app.debugSession = session; // 调试/自测入口（不影响玩法）
@@ -3950,7 +4074,6 @@ function createPlayScene(app, params) {
       drain();
 
       if (shake > 0) shake--;
-      if (flash > 0) flash--;
       if (banner && banner.frames < 90000 && --banner.frames <= 0) banner = null;
 
       var i;
@@ -3959,6 +4082,21 @@ function createPlayScene(app, params) {
       }
       for (i = marks.length - 1; i >= 0; i--) {
         if (--marks[i].frames <= 0) marks.splice(i, 1);
+      }
+      for (i = tips.length - 1; i >= 0; i--) {
+        var tp = tips[i];
+        // 气泡跟随正在逃走的鸭子；鸭子飞出画面后停在最后位置淡出
+        if (tp.target && tp.target.state === 'fly') {
+          tp.x = tp.target.x;
+          tp.y = tp.target.y;
+        }
+        if (--tp.frames <= 0) tips.splice(i, 1);
+      }
+      for (i = feathers.length - 1; i >= 0; i--) {
+        var fe = feathers[i];
+        fe.x += fe.vx;
+        fe.y += E.featherFall;
+        if (--fe.frames <= 0) feathers.splice(i, 1);
       }
       if (dog) dog.frames++;
 
@@ -3975,15 +4113,12 @@ function createPlayScene(app, params) {
       app.applyCore(ctx);
 
       if (shake > 0) ctx.translate(((shake % 2) * 2 - 1) * A.shakeAmp, 0);
-      if (flash > 0) {
-        ctx.fillStyle = C.skyFlash;
-        ctx.fillRect(-8, 0, core.w + 16, field.horizonY);
-      }
 
       drawTargets(ctx);
       drawDog(ctx);
       app.drawFrontLayer(ctx);
       drawEffects(ctx);
+      if (tips.length || feathers.length) drawEscapeTips(ctx);
 
       app.hud.draw(ctx, {
         round: session.round,
@@ -4063,7 +4198,7 @@ function createPlayScene(app, params) {
 module.exports = { createPlayScene: createPlayScene };
 
 };
-__mods["src/scene/result.js"] = function(module, exports, require){
+__mods["game/src/scene/result.js"] = function(module, exports, require){
 'use strict';
 
 /** 结算页：分数 / 轮次 / 命中 / 新纪录 + 再来一局 / 排行榜 / 返回。 */
@@ -4185,7 +4320,7 @@ function createResultScene(app, params) {
 module.exports = { createResultScene: createResultScene };
 
 };
-__mods["src/scene/rank.js"] = function(module, exports, require){
+__mods["game/src/scene/rank.js"] = function(module, exports, require){
 'use strict';
 
 /**
@@ -4470,5 +4605,5 @@ function createRankScene(app) {
 module.exports = { createRankScene: createRankScene };
 
 };
-__req("src/main.js");
+__req("game/src/main.js");
 })();

@@ -7,8 +7,7 @@
       "groupsPerRound": 10,
       "shotsPerGroup": 3,
       "targetKind": "duck",
-      "hasDog": true,
-      "skyFlashOnEscape": true
+      "hasDog": true
     },
     {
       "id": "B",
@@ -16,8 +15,7 @@
       "groupsPerRound": 5,
       "shotsPerGroup": 3,
       "targetKind": "duck",
-      "hasDog": true,
-      "skyFlashOnEscape": false
+      "hasDog": true
     },
     {
       "id": "C",
@@ -25,8 +23,7 @@
       "groupsPerRound": 5,
       "shotsPerGroup": 3,
       "targetKind": "clay",
-      "hasDog": false,
-      "skyFlashOnEscape": false
+      "hasDog": false
     }
   ]
 }

@@ -8,7 +8,7 @@
  *   NODE_V8_COVERAGE=/tmp/sd-cov node tools/test-all.js   # 先跑测试并产出原始覆盖率
  *   node tools/coverage.js [--dir=/tmp/sd-cov] [--check=70] [--json]
  *
- * 统计范围：src 目录下的 .js（不含 generated/tables.js 这类纯数据产物）
+ * 统计范围：game/src 目录下的 .js（不含 generated/tables.js 这类纯数据产物）
  *          + cloudfunctions/rank/index.js（不含 lib/ 同步副本，避免重复计数）
  *
  * 口径说明：只有被 V8 判定为"可执行"的行（出现在 coverage ranges 里的行）计入分母，
@@ -39,7 +39,7 @@ function listJs(dir, out) {
 }
 
 function targetFiles() {
-  const files = listJs(path.join(ROOT, 'src'), []).filter(
+  const files = listJs(path.join(ROOT, 'game/src'), []).filter(
     (p) => !p.includes(path.join('src', 'generated'))
   );
   files.push(path.join(ROOT, 'cloudfunctions/rank/index.js'));

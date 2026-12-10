@@ -389,8 +389,7 @@ module.exports = {
         "groupsPerRound": 10,
         "shotsPerGroup": 3,
         "targetKind": "duck",
-        "hasDog": true,
-        "skyFlashOnEscape": true
+        "hasDog": true
       },
       {
         "id": "B",
@@ -398,8 +397,7 @@ module.exports = {
         "groupsPerRound": 5,
         "shotsPerGroup": 3,
         "targetKind": "duck",
-        "hasDog": true,
-        "skyFlashOnEscape": false
+        "hasDog": true
       },
       {
         "id": "C",
@@ -407,8 +405,7 @@ module.exports = {
         "groupsPerRound": 5,
         "shotsPerGroup": 3,
         "targetKind": "clay",
-        "hasDog": false,
-        "skyFlashOnEscape": false
+        "hasDog": false
       }
     ]
   },
@@ -423,7 +420,6 @@ module.exports = {
         "#9dd4fa",
         "#bce2fc"
       ],
-      "skyFlash": "#f7b6c8",
       "cloud": "#ffffff",
       "hillFar": "#6aa87a",
       "hill": "#3f7d4a",
@@ -445,6 +441,9 @@ module.exports = {
       "hitEmpty": "#3a3a3a",
       "missMark": "#ff5a4a",
       "floatScore": "#ffffff",
+      "escapeTipBg": "#ffffff",
+      "escapeTipText": "#2c2b3a",
+      "feather": "#ffffff",
       "dogBody": "#c8894a",
       "dogDark": "#7a4a22",
       "dogLight": "#f2d6a8",
@@ -472,13 +471,23 @@ module.exports = {
       "shotMarkFrames": 14,
       "shakeFrames": 8,
       "shakeAmp": 2,
-      "skyFlashFrames": 45,
       "flapFrames": 6,
       "dogWalkCycleFrames": 8,
       "dogRiseFrames": 12,
       "dogPoseCycleFrames": 10,
-      "resultDelayFrames": 90,
-      "bannerMinFrames": 40
+      "resultDelayFrames": 90
+    },
+    "escape": {
+      "tipFrames": 80,
+      "tipFadeFrames": 20,
+      "tipFontPx": 9,
+      "tipPadX": 4,
+      "tipPadY": 2,
+      "tipOffsetY": 12,
+      "featherCount": 4,
+      "featherFrames": 55,
+      "featherFall": 0.35,
+      "featherSpread": 0.25
     },
     "hud": {
       "panelY": 200,
@@ -508,7 +517,6 @@ module.exports = {
       "fail": "FAIL",
       "perfect": "PERFECT!!",
       "good": "GOOD!!",
-      "flyAway": "FLY AWAY",
       "gameOver": "GAME OVER",
       "clear": "ALL CLEAR",
       "passLine": "PASS LINE"
@@ -533,6 +541,12 @@ module.exports = {
       "C": "每组 2 个泥鸽 · 共用 3 发"
     },
     "bestLabel": "最高",
+    "escapeTips": [
+      "飞走啦~",
+      "溜了溜了~",
+      "拜拜~",
+      "跑掉了~"
+    ],
     "btn": {
       "rank": "排行榜",
       "mute": "音效：开",

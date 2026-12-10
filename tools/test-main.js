@@ -27,8 +27,8 @@ function section(t) {
   console.log('\n' + t);
 }
 
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
-const SRC = (rel) => path.join(ROOT, 'src', rel);
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
+const SRC = (rel) => path.join(ROOT, 'game', 'src', rel);
 
 /** 清掉 main.js 及其平台适配层的模块缓存，便于反复"冷启动" */
 function clearModules() {
@@ -46,10 +46,15 @@ function installDom(over) {
   return dom;
 }
 
-/** 完整可用的 mock wx（覆盖 main.js 启动所需的全部接口） */
+/**
+ * 完整可用的 mock wx（覆盖 main.js 启动所需的全部接口）。
+ * 刻意不提供 wx.getCanvas —— 小游戏基础库没有这个 API。
+ * createCanvas 按官方语义模拟：首次调用返回上屏画布，之后都是离屏画布。
+ */
 function makeWx() {
   const calls = [];
   const canvas = makeCanvas(0, 0);
+  let created = 0;
   return {
     _calls: calls,
     _canvas: canvas,
@@ -60,10 +65,10 @@ function makeWx() {
       pixelRatio: 3,
       safeArea: { left: 0, top: 0, right: 844, bottom: 390, width: 844, height: 390 }
     },
-    getCanvas: () => canvas,
     createCanvas: () => {
       calls.push(['createCanvas']);
-      return makeCanvas(1, 1);
+      created++;
+      return created === 1 ? canvas : makeCanvas(1, 1);
     },
     getWindowInfo() {
       return this._info;

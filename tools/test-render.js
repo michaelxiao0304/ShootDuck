@@ -20,14 +20,14 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const { makeCtx, makeCanvas, makePlatform } = require(path.join(__dirname, 'helpers/fake.js'));
 
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
-const shapes = require(path.join(ROOT, 'src/render/shapes.js'));
-const font = require(path.join(ROOT, 'src/render/font.js'));
-const { createSprites } = require(path.join(ROOT, 'src/render/sprites.js'));
-const { createBackground } = require(path.join(ROOT, 'src/render/background.js'));
-const { createHud } = require(path.join(ROOT, 'src/render/hud.js'));
-const { createAudio } = require(path.join(ROOT, 'src/audio/synth.js'));
-const { createUI } = require(path.join(ROOT, 'src/ui/widgets.js'));
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
+const shapes = require(path.join(ROOT, 'game', 'src/render/shapes.js'));
+const font = require(path.join(ROOT, 'game', 'src/render/font.js'));
+const { createSprites } = require(path.join(ROOT, 'game', 'src/render/sprites.js'));
+const { createBackground } = require(path.join(ROOT, 'game', 'src/render/background.js'));
+const { createHud } = require(path.join(ROOT, 'game', 'src/render/hud.js'));
+const { createAudio } = require(path.join(ROOT, 'game', 'src/audio/synth.js'));
+const { createUI } = require(path.join(ROOT, 'game', 'src/ui/widgets.js'));
 
 let pass = 0;
 let fail = 0;

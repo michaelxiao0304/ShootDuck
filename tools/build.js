@@ -3,20 +3,26 @@
 
 /**
  * 构建脚本（零依赖）：
- * 1. 读取 config/*.json → 校验 → 生成 src/generated/tables.js（数值与代码分离）
+ * 1. 读取 config/*.json → 校验 → 生成 game/src/generated/tables.js（数值与代码分离）
  * 2. 把玩法核心同步到 cloudfunctions/rank/lib（云函数不能引用目录外文件）
  * 3. 打包网页预览 preview/game.bundle.js（纯静态、零依赖、相对路径）
+ *
+ * 目录约定：game/ 是小游戏运行根（project.config.json 的 miniprogramRoot），
+ * cloudfunctions/ 必须留在 game/ 之外——否则开发者工具会把云函数当小游戏代码扫一遍，
+ * 逐个文件报「在 cloudfunctionRoot 指定的目录」告警。
  *
  * 用法：node tools/build.js
  */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const { validateTables } = require(path.join(ROOT, 'src/config/validator.js'));
+/** 小游戏运行根（miniprogramRoot） */
+const GAME = path.join(ROOT, 'game');
+const { validateTables } = require(path.join(GAME, 'src/config/validator.js'));
 
 const TABLE_NAMES = ['global', 'round', 'score', 'target', 'mode', 'ui', 'text', 'rank', 'audio'];
 
-/** 云函数不能引用目录外文件，需同步进 lib 的玩法核心（相对仓库根） */
+/** 云函数不能引用目录外文件，需同步进 lib 的玩法核心（相对 game/） */
 const CLOUD_LIB_FILES = [
   'src/core/rng.js',
   'src/config/validator.js',
@@ -77,7 +83,7 @@ function renderBundle() {
     }
   }
 
-  const entry = 'src/main.js';
+  const entry = 'game/src/main.js';
   add(path.join(ROOT, entry));
 
   let out = '';
@@ -114,17 +120,17 @@ function renderBundle() {
 /** 写盘三步：配置表 → 云函数 lib → 预览包 */
 function writeAll() {
   const tables = loadTables();
-  const dir = path.join(ROOT, 'src/generated');
+  const dir = path.join(GAME, 'src/generated');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'tables.js'), renderTables(tables));
-  console.log('✓ 配置表校验通过，已生成 src/generated/tables.js');
+  console.log('✓ 配置表校验通过，已生成 game/src/generated/tables.js');
 
   const libDir = path.join(ROOT, 'cloudfunctions/rank/lib');
   fs.rmSync(libDir, { recursive: true, force: true });
   for (const rel of CLOUD_LIB_FILES) {
     const dest = path.join(libDir, rel.replace(/^src\//, ''));
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), dest);
+    fs.copyFileSync(path.join(GAME, rel), dest);
   }
   console.log('✓ 已同步玩法核心到 cloudfunctions/rank/lib');
 
@@ -138,6 +144,7 @@ function writeAll() {
 
 module.exports = {
   ROOT,
+  GAME,
   TABLE_NAMES,
   CLOUD_LIB_FILES,
   loadTables,

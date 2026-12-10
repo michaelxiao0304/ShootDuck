@@ -12,6 +12,8 @@ function createPlayScene(app, params) {
   var C = tables.ui.colors;
   var A = tables.ui.anim;
   var B = tables.ui.banner;
+  var E = tables.ui.escape;
+  var F = tables.ui.font;
   var L = tables.ui.layout;
   var H = tables.ui.hud;
   var core = tables.global.core;
@@ -24,7 +26,6 @@ function createPlayScene(app, params) {
   var floats = [];
   var marks = [];
   var shake = 0;
-  var flash = 0;
   var banner = null;
   var dog = null;
   var lastLandX = core.w / 2;
@@ -32,6 +33,9 @@ function createPlayScene(app, params) {
   var buttons = [];
   var popupButtons = [];
   var popup = null;
+  var tips = [];
+  var feathers = [];
+  var tipSeq = 0;
 
   function newSeed() {
     return Math.floor(Math.random() * 2147483647) + 1;
@@ -39,6 +43,42 @@ function createPlayScene(app, params) {
 
   function setBanner(text, sub, frames) {
     banner = { text: text, sub: sub || '', frames: frames };
+  }
+
+  /** 找到刚触发逃走的那只鸭子（事件只带坐标，取距离最近且正在逃走的） */
+  function findEscaping(x, y) {
+    var best = null;
+    var bestD = 1e9;
+    for (var i = 0; i < session.targets.length; i++) {
+      var t = session.targets[i];
+      if (t.kind !== 'duck' || !t.escaping || t.state !== 'fly') continue;
+      var d = Math.abs(t.x - x) + Math.abs(t.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /** 鸭子逃走：头顶冒出一个小气泡 + 飘落几片羽毛（不刷屏、不放大字） */
+  function spawnEscapeTip(e) {
+    tips.push({
+      target: findEscaping(e.x, e.y),
+      x: e.x,
+      y: e.y,
+      frames: E.tipFrames,
+      text: T.escapeTips[tipSeq % T.escapeTips.length]
+    });
+    tipSeq++;
+    for (var i = 0; i < E.featherCount; i++) {
+      feathers.push({
+        x: e.x,
+        y: e.y,
+        vx: (i - (E.featherCount - 1) / 2) * E.featherSpread,
+        frames: E.featherFrames
+      });
+    }
   }
 
   function drain() {
@@ -68,9 +108,8 @@ function createPlayScene(app, params) {
           app.audio.play('hit');
           break;
         case 'flyAway':
-          if (session.mode.skyFlashOnEscape) flash = A.skyFlashFrames;
           app.audio.play('escape');
-          setBanner(B.flyAway, '', A.bannerMinFrames);
+          spawnEscapeTip(e);
           break;
         case 'land':
           lastLandX = e.x;
@@ -212,19 +251,59 @@ function createPlayScene(app, params) {
     if (banner.sub) font.drawCentered(ctx, banner.sub, core.w / 2, y + 20, C.uiText, 1);
   }
 
+  /**
+   * 逃走提示：鸭子头顶的小气泡（跟随鸭子、贴边时夹在画面内、末尾淡出）+ 飘落的羽毛。
+   * 刻意做小：不再整屏刷色、不再放大字，只提示"这只跑了"。
+   */
+  function drawEscapeTips(ctx) {
+    var i;
+    for (i = 0; i < feathers.length; i++) {
+      var f = feathers[i];
+      ctx.globalAlpha = f.frames < 12 ? f.frames / 12 : 1;
+      ctx.fillStyle = C.feather;
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 1);
+    }
+    for (i = 0; i < tips.length; i++) {
+      var tp = tips[i];
+      ctx.font = 'bold ' + E.tipFontPx + 'px ' + F.family;
+      var w = Math.ceil(ctx.measureText(tp.text).width) + E.tipPadX * 2;
+      var h = E.tipFontPx + E.tipPadY * 2;
+      var bx = Math.round(tp.x - w / 2);
+      var by = Math.round(tp.y - E.tipOffsetY - h);
+      if (bx < 1) bx = 1;
+      if (bx > core.w - w - 1) bx = core.w - w - 1;
+      if (by < 1) by = 1;
+      if (by > H.panelY - h - 1) by = H.panelY - h - 1;
+
+      ctx.globalAlpha = tp.frames < E.tipFadeFrames ? tp.frames / E.tipFadeFrames : 1;
+      app.ui.roundRect(ctx, bx, by, w, h, 3);
+      ctx.fillStyle = C.escapeTipBg;
+      ctx.fill();
+      // 气泡小尾巴：指向鸭子（气泡被夹到边缘时尾巴跟着收回气泡内）
+      var cx = Math.round(tp.x);
+      if (cx < bx + 3) cx = bx + 3;
+      if (cx > bx + w - 4) cx = bx + w - 4;
+      ctx.fillRect(cx - 1, by + h, 3, 1);
+      app.ui.label(ctx, tp.text, bx + w / 2, by + h / 2, E.tipFontPx, C.escapeTipText, 'center');
+    }
+    ctx.globalAlpha = 1;
+  }
+
   return {
     enter: function () {
       session = app.newSession(params.mode, params.seed || newSeed());
       floats = [];
       marks = [];
       shake = 0;
-      flash = 0;
       banner = null;
       dog = null;
       paused = false;
       overFrames = 0;
       lastHitType = null;
       lastLandX = core.w / 2;
+      tips = [];
+      feathers = [];
+      tipSeq = 0;
       layout();
       drain();
       app.debugSession = session; // 调试/自测入口（不影响玩法）
@@ -238,7 +317,6 @@ function createPlayScene(app, params) {
       drain();
 
       if (shake > 0) shake--;
-      if (flash > 0) flash--;
       if (banner && banner.frames < 90000 && --banner.frames <= 0) banner = null;
 
       var i;
@@ -247,6 +325,21 @@ function createPlayScene(app, params) {
       }
       for (i = marks.length - 1; i >= 0; i--) {
         if (--marks[i].frames <= 0) marks.splice(i, 1);
+      }
+      for (i = tips.length - 1; i >= 0; i--) {
+        var tp = tips[i];
+        // 气泡跟随正在逃走的鸭子；鸭子飞出画面后停在最后位置淡出
+        if (tp.target && tp.target.state === 'fly') {
+          tp.x = tp.target.x;
+          tp.y = tp.target.y;
+        }
+        if (--tp.frames <= 0) tips.splice(i, 1);
+      }
+      for (i = feathers.length - 1; i >= 0; i--) {
+        var fe = feathers[i];
+        fe.x += fe.vx;
+        fe.y += E.featherFall;
+        if (--fe.frames <= 0) feathers.splice(i, 1);
       }
       if (dog) dog.frames++;
 
@@ -263,15 +356,12 @@ function createPlayScene(app, params) {
       app.applyCore(ctx);
 
       if (shake > 0) ctx.translate(((shake % 2) * 2 - 1) * A.shakeAmp, 0);
-      if (flash > 0) {
-        ctx.fillStyle = C.skyFlash;
-        ctx.fillRect(-8, 0, core.w + 16, field.horizonY);
-      }
 
       drawTargets(ctx);
       drawDog(ctx);
       app.drawFrontLayer(ctx);
       drawEffects(ctx);
+      if (tips.length || feathers.length) drawEscapeTips(ctx);
 
       app.hud.draw(ctx, {
         round: session.round,

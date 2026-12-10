@@ -2,7 +2,6 @@
   "schemaVersion": 1,
   "colors": {
     "skyBands": ["#3b8fe0", "#4c9fea", "#63b2f2", "#7fc4f7", "#9dd4fa", "#bce2fc"],
-    "skyFlash": "#f7b6c8",
     "cloud": "#ffffff",
     "hillFar": "#6aa87a",
     "hill": "#3f7d4a",
@@ -24,6 +23,9 @@
     "hitEmpty": "#3a3a3a",
     "missMark": "#ff5a4a",
     "floatScore": "#ffffff",
+    "escapeTipBg": "#ffffff",
+    "escapeTipText": "#2c2b3a",
+    "feather": "#ffffff",
     "dogBody": "#c8894a",
     "dogDark": "#7a4a22",
     "dogLight": "#f2d6a8",
@@ -51,13 +53,23 @@
     "shotMarkFrames": 14,
     "shakeFrames": 8,
     "shakeAmp": 2,
-    "skyFlashFrames": 45,
     "flapFrames": 6,
     "dogWalkCycleFrames": 8,
     "dogRiseFrames": 12,
     "dogPoseCycleFrames": 10,
-    "resultDelayFrames": 90,
-    "bannerMinFrames": 40
+    "resultDelayFrames": 90
+  },
+  "escape": {
+    "tipFrames": 80,
+    "tipFadeFrames": 20,
+    "tipFontPx": 9,
+    "tipPadX": 4,
+    "tipPadY": 2,
+    "tipOffsetY": 12,
+    "featherCount": 4,
+    "featherFrames": 55,
+    "featherFall": 0.35,
+    "featherSpread": 0.25
   },
   "hud": {
     "panelY": 200,
@@ -87,7 +99,6 @@
     "fail": "FAIL",
     "perfect": "PERFECT!!",
     "good": "GOOD!!",
-    "flyAway": "FLY AWAY",
     "gameOver": "GAME OVER",
     "clear": "ALL CLEAR",
     "passLine": "PASS LINE"

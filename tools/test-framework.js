@@ -13,9 +13,9 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const { createLoop } = require(path.join(ROOT, 'src/core/loop.js'));
-const { createViewport } = require(path.join(ROOT, 'src/layout/viewport.js'));
-const { createBus } = require(path.join(ROOT, 'src/core/events.js'));
+const { createLoop } = require(path.join(ROOT, 'game', 'src/core/loop.js'));
+const { createViewport } = require(path.join(ROOT, 'game', 'src/layout/viewport.js'));
+const { createBus } = require(path.join(ROOT, 'game', 'src/core/events.js'));
 
 let pass = 0;
 let fail = 0;
@@ -32,7 +32,7 @@ function section(t) {
   console.log('\n' + t);
 }
 
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
 
 // ---------- 1. 主循环 ----------
 section('1. 固定步长主循环');
@@ -239,11 +239,11 @@ section('5. 构建产物与配置表一致');
     const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', n + '.json'), 'utf8'));
     if (JSON.stringify(json) !== JSON.stringify(tables[n])) same = false;
   }
-  check('src/generated/tables.js 与 config/*.json 完全一致', same);
-  check('game.json 指向开放数据域目录', JSON.parse(fs.readFileSync(path.join(ROOT, 'game.json'), 'utf8')).openDataContext === 'src/openDataContext');
-  check('game.json 为横屏', JSON.parse(fs.readFileSync(path.join(ROOT, 'game.json'), 'utf8')).deviceOrientation === 'landscape');
-  check('game.json 禁止前端写托管数据', JSON.parse(fs.readFileSync(path.join(ROOT, 'game.json'), 'utf8')).disableSetUserStorageFromMiniProgram === true);
-  check('开放数据域入口存在', fs.existsSync(path.join(ROOT, 'src/openDataContext/index.js')));
+  check('game/src/generated/tables.js 与 config/*.json 完全一致', same);
+  check('game.json 指向开放数据域目录', JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'game.json'), 'utf8')).openDataContext === 'src/openDataContext');
+  check('game.json 为横屏', JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'game.json'), 'utf8')).deviceOrientation === 'landscape');
+  check('game.json 禁止前端写托管数据', JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'game.json'), 'utf8')).disableSetUserStorageFromMiniProgram === true);
+  check('开放数据域入口存在', fs.existsSync(path.join(ROOT, 'game/src/openDataContext/index.js')));
   check('预览包存在', fs.existsSync(path.join(ROOT, 'preview/game.bundle.js')));
   check('业务代码不含 wx. 直调（除平台适配层与开放数据域）', (() => {
     const walk = (dir) => {
@@ -255,7 +255,7 @@ section('5. 构建产物与配置表一致');
       }
       return out;
     };
-    const files = walk(path.join(ROOT, 'src')).filter(
+    const files = walk(path.join(ROOT, 'game', 'src')).filter(
       (p) => !p.includes(path.join('src', 'platform')) && !p.includes(path.join('src', 'openDataContext'))
     );
     const offenders = files.filter((p) => {

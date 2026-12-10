@@ -28,7 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { ROOT, CLOUD_LIB_FILES, loadTables, renderTables, renderBundle } = require('./build.js');
+const { ROOT, GAME, CLOUD_LIB_FILES, loadTables, renderTables, renderBundle } = require('./build.js');
 
 const args = process.argv.slice(2);
 const AS_JSON = args.includes('--json');
@@ -61,15 +61,16 @@ const OPEN_DATA_ALLOWED = new Set([
 ]);
 
 /** 允许直调平台 API 的目录（相对仓库根） */
-const PLATFORM_DIRS = ['src/platform', 'src/openDataContext'];
+const PLATFORM_DIRS = ['game/src/platform', 'game/src/openDataContext'];
 
 /**
  * 需要做「小游戏运行时」校验的代码范围（相对仓库根）。
+ * game/ 是小游戏运行根（miniprogramRoot）；cloudfunctions/ 在其之外，但仍需模块解析校验。
  * tools/ 是 Node 构建脚本、preview/ 是网页预览产物，都不会进小游戏包，
  * 它们可以自由使用 Node 内置模块与 ES6+ 语法，不参与模块解析与 ES5 校验。
  */
 function isGameCode(rel) {
-  return rel === 'game.js' || rel.startsWith('src/') || rel.startsWith('cloudfunctions/');
+  return rel === 'game/game.js' || rel.startsWith('game/src/') || rel.startsWith('cloudfunctions/');
 }
 
 const problems = []; // { level: 'error'|'warning', group, file, message }
@@ -144,7 +145,7 @@ function checkSyntax(files) {
 /* ------------------------------------------------------------------ */
 function checkModules(files) {
   section('2. 模块解析（require 目标存在 + 主域与开放数据域不互相 require）');
-  const odDir = path.join(ROOT, 'src/openDataContext');
+  const odDir = path.join(GAME, 'src/openDataContext');
   let total = 0;
   let bad = 0;
   for (const abs of files) {
@@ -254,26 +255,26 @@ const ES6_PATTERNS = [
 ];
 
 function checkEs5(files) {
-  section('3. ES5 语法约束（src/ 与 game.js 直接写 ES5，不依赖 IDE 降级）');
+  section('3. ES5 语法约束（game/src/ 与 game.js 直接写 ES5，不依赖 IDE 降级）');
   let bad = 0;
   let scanned = 0;
   for (const abs of files) {
     const r = rel(abs);
     // 云函数运行在 Node 上、tools 是构建脚本，均允许 ES6+
-    if (!r.startsWith('src/') && r !== 'game.js') continue;
-    if (r.startsWith('src/generated/')) continue; // 纯数据产物
+    if (!r.startsWith('game/src/') && r !== 'game/game.js') continue;
+    if (r.startsWith('game/src/generated/')) continue; // 纯数据产物
     if (!r.endsWith('.js')) continue;
     scanned++;
     const stripped = stripCommentsAndStrings(fs.readFileSync(abs, 'utf8'));
     for (const p of ES6_PATTERNS) {
       if (p.re.test(stripped.code)) {
         bad++;
-        error('es5', r, '出现 ES6+ 语法：' + p.name + '（src/ 约定写 ES5，避免 IDE 降级产物与单测行为不一致）');
+        error('es5', r, '出现 ES6+ 语法：' + p.name + '（game/src/ 约定写 ES5，避免 IDE 降级产物与单测行为不一致）');
       }
     }
     if (stripped.hasTemplate) {
       bad++;
-      error('es5', r, '出现 ES6+ 语法：模板字符串（src/ 约定写 ES5，避免 IDE 降级产物与单测行为不一致）');
+      error('es5', r, '出现 ES6+ 语法：模板字符串（game/src/ 约定写 ES5，避免 IDE 降级产物与单测行为不一致）');
     }
   }
   if (!bad) pass('es5', scanned + ' 个主域文件均为 ES5 语法');
@@ -320,13 +321,13 @@ function compileIgnore(rules) {
 function checkPackageSize(projectConfig) {
   section('4. 包体积（小游戏主包上限 4MB）');
   const ignore = compileIgnore(projectConfig && projectConfig.packOptions && projectConfig.packOptions.ignore);
-  // 开发者工具默认不打包的目录：node_modules / .git / 云函数目录
-  const cloudRoot = (projectConfig && projectConfig.cloudfunctionRoot) || 'cloudfunctions';
-  const files = listFiles(ROOT, []).filter((abs) => {
-    const r = rel(abs);
+  // 官方文档：packOptions.ignore 的路径以 miniprogramRoot 为根。
+  // 只有 miniprogramRoot 内的文件才会进包——cloudfunctions/ 与 tools/ 都在其外，天然不会被打包。
+  const gameRoot = (projectConfig && projectConfig.miniprogramRoot) || '.';
+  const gameDir = path.resolve(ROOT, gameRoot);
+  const files = listFiles(gameDir, []).filter((abs) => {
+    const r = path.relative(gameDir, abs).split(path.sep).join('/');
     if (r.startsWith('.git/') || r.startsWith('node_modules/')) return false;
-    if (r === cloudRoot || r.startsWith(cloudRoot + '/')) return false;
-    if (r === 'project.private.config.json') return false;
     return !ignore(r);
   });
   let bytes = 0;
@@ -334,7 +335,7 @@ function checkPackageSize(projectConfig) {
   for (const abs of files) {
     const size = fs.statSync(abs).size;
     bytes += size;
-    const top = rel(abs).split('/')[0];
+    const top = path.relative(gameDir, abs).split(path.sep)[0];
     byDir.set(top, (byDir.get(top) || 0) + size);
   }
   const kb = (bytes / 1024).toFixed(1);
@@ -346,14 +347,15 @@ function checkPackageSize(projectConfig) {
   } else {
     pass('package', `主包 ${kb} KB（上限 4096 KB，占 ${pct}%），共 ${files.length} 个文件`);
   }
-  // 提示：不该进包的大目录
-  const suspicious = ['tools', 'preview', 'docs', '.github'].filter((d) => byDir.has(d));
+  // 提示：不该进包的大目录（若有人误把它们放进 miniprogramRoot）
+  const suspicious = ['tools', 'preview', 'docs', '.github', 'cloudfunctions'].filter((d) => byDir.has(d));
   if (suspicious.length) {
     const detail = suspicious.map((d) => `${d} ${(byDir.get(d) / 1024).toFixed(1)}KB`).join('、');
     warn(
       'package',
       'project.config.json',
-      `以下目录会被打进上传包：${detail}。建议在 packOptions.ignore 里排除（tools/ 与 preview/ 不参与小游戏运行）`
+      `以下目录位于 miniprogramRoot 内，会被打进上传包：${detail}。` +
+        'tools/ 与 preview/ 不参与小游戏运行，cloudfunctions/ 必须在 miniprogramRoot 之外（否则开发者工具会逐文件报警告）'
     );
   }
   return { bytes, files: files.length };
@@ -364,30 +366,31 @@ function checkPackageSize(projectConfig) {
 /* ------------------------------------------------------------------ */
 function checkGameJson() {
   section('5. game.json / project.config.json 字段');
-  const g = readJsonSafe(path.join(ROOT, 'game.json'), 'config');
+  const g = readJsonSafe(path.join(GAME, 'game.json'), 'config');
   if (g) {
     const validOrientation = ['portrait', 'landscape', 'landscapeLeft', 'landscapeRight'];
     if (!validOrientation.includes(g.deviceOrientation)) {
-      error('config', 'game.json', 'deviceOrientation 缺失或非法：' + g.deviceOrientation);
+      error('config', 'game/game.json', 'deviceOrientation 缺失或非法：' + g.deviceOrientation);
     } else if (g.deviceOrientation !== 'landscape') {
-      error('config', 'game.json', '本项目要求横屏，当前为 ' + g.deviceOrientation);
+      error('config', 'game/game.json', '本项目要求横屏，当前为 ' + g.deviceOrientation);
     } else {
       pass('config', 'game.json 横屏配置正确（landscape）');
     }
 
     if (g.openDataContext) {
-      const dir = path.join(ROOT, g.openDataContext);
+      // openDataContext 相对 miniprogramRoot 解析
+      const dir = path.join(GAME, g.openDataContext);
       if (!fs.existsSync(path.join(dir, 'index.js'))) {
-        error('config', 'game.json', 'openDataContext 目录缺少 index.js：' + g.openDataContext);
+        error('config', 'game/game.json', 'openDataContext 目录缺少 index.js：' + g.openDataContext);
       } else {
         pass('config', 'openDataContext 指向有效入口（' + g.openDataContext + '/index.js）');
       }
     } else {
-      error('config', 'game.json', '缺少 openDataContext（好友榜依赖开放数据域）');
+      error('config', 'game/game.json', '缺少 openDataContext（好友榜依赖开放数据域）');
     }
 
     if (g.disableSetUserStorageFromMiniProgram !== true) {
-      error('config', 'game.json', '应开启 disableSetUserStorageFromMiniProgram（防止前端直写托管数据）');
+      error('config', 'game/game.json', '应开启 disableSetUserStorageFromMiniProgram（防止前端直写托管数据）');
     } else {
       pass('config', '已禁止前端直写托管数据（全服榜只由云函数落库）');
     }
@@ -407,12 +410,48 @@ function checkGameJson() {
       pass('config', 'compileType = minigame');
     }
 
+    // miniprogramRoot：决定小游戏运行根。缺了它，仓库根就是运行根，
+    // 云函数目录会被开发者工具当小游戏代码扫描，逐文件报「在 cloudfunctionRoot 指定的目录」告警。
+    if (!p.miniprogramRoot) {
+      error(
+        'config',
+        'project.config.json',
+        '缺少 miniprogramRoot：仓库根会成为小游戏运行根，cloudfunctions/ 会被开发者工具当小游戏代码扫描并逐文件报警告。' +
+          '应把 game.js / game.json / src/ 放进独立目录并用 miniprogramRoot 指向它'
+      );
+    } else if (!fs.existsSync(path.join(ROOT, p.miniprogramRoot))) {
+      error('config', 'project.config.json', 'miniprogramRoot 指向的目录不存在：' + p.miniprogramRoot);
+    } else if (!fs.existsSync(path.join(ROOT, p.miniprogramRoot, 'game.js'))) {
+      error('config', 'project.config.json', 'miniprogramRoot 内缺少小游戏入口 game.js：' + p.miniprogramRoot);
+    } else {
+      pass('config', 'miniprogramRoot = ' + p.miniprogramRoot + '（小游戏运行根）');
+    }
+
     if (!p.cloudfunctionRoot) {
       error('config', 'project.config.json', '缺少 cloudfunctionRoot（云函数目录未声明，开发者工具不会识别云函数）');
     } else if (!fs.existsSync(path.join(ROOT, p.cloudfunctionRoot))) {
       error('config', 'project.config.json', 'cloudfunctionRoot 指向的目录不存在：' + p.cloudfunctionRoot);
     } else {
       pass('config', 'cloudfunctionRoot = ' + p.cloudfunctionRoot);
+    }
+
+    // 云函数目录必须位于 miniprogramRoot 之外——这正是那 9 条警告的根因，必须守住
+    if (p.miniprogramRoot && p.cloudfunctionRoot) {
+      const gameDir = path.resolve(ROOT, p.miniprogramRoot);
+      const cloudDir = path.resolve(ROOT, p.cloudfunctionRoot);
+      const inside =
+        cloudDir === gameDir || cloudDir.startsWith(gameDir + path.sep);
+      if (inside) {
+        error(
+          'config',
+          'project.config.json',
+          `cloudfunctionRoot（${p.cloudfunctionRoot}）位于 miniprogramRoot（${p.miniprogramRoot}）之内：` +
+            '开发者工具会把云函数当小游戏代码扫描，逐文件报「在 cloudfunctionRoot 指定的目录」告警。' +
+            '请把云函数目录移到 miniprogramRoot 之外'
+        );
+      } else {
+        pass('config', '云函数目录位于小游戏运行根之外（不会触发目录结构告警）');
+      }
     }
 
     if (!p.appid) {
@@ -438,14 +477,14 @@ function checkGameJson() {
     }
   }
 
-  // 入口文件
-  const entry = path.join(ROOT, 'game.js');
+  // 入口文件（位于 miniprogramRoot 内）
+  const entry = path.join(GAME, 'game.js');
   if (!fs.existsSync(entry)) {
-    error('config', 'game.js', '缺少小游戏主域入口 game.js');
+    error('config', 'game/game.js', '缺少小游戏主域入口 game.js');
   } else {
     const code = fs.readFileSync(entry, 'utf8');
     if (!/require\(\s*['"]\.\/src\/main\.js['"]\s*\)/.test(code)) {
-      error('config', 'game.js', '未找到 require("./src/main.js")，主域入口不完整');
+      error('config', 'game/game.js', '未找到 require("./src/main.js")，主域入口不完整');
     } else {
       pass('config', 'game.js 正确引入 ./src/main.js');
     }
@@ -458,10 +497,10 @@ function checkGameJson() {
 /* ------------------------------------------------------------------ */
 function checkOpenDataApis() {
   section('6. 开放数据域 API 白名单（只能用官方文档列出的 API）');
-  const dir = path.join(ROOT, 'src/openDataContext');
+  const dir = path.join(GAME, 'src/openDataContext');
   const files = listFiles(dir, []).filter((f) => f.endsWith('.js'));
   if (!files.length) {
-    error('opendata', 'src/openDataContext', '开放数据域目录下没有 JS 文件');
+    error('opendata', 'game/src/openDataContext', '开放数据域目录下没有 JS 文件');
     return;
   }
   const used = new Set();
@@ -504,14 +543,14 @@ function checkLayering(files) {
   let scanned = 0;
   for (const abs of files) {
     const r = rel(abs);
-    if (!r.startsWith('src/') || !r.endsWith('.js')) continue;
+    if (!r.startsWith('game/src/') || !r.endsWith('.js')) continue;
     if (PLATFORM_DIRS.some((d) => r.startsWith(d + '/'))) continue;
     scanned++;
     const code = stripCommentsAndStrings(fs.readFileSync(abs, 'utf8')).code;
     const hit = code.match(/\b(wx|tt)\.[A-Za-z_]\w*/g);
     if (hit) {
       bad++;
-      error('layering', r, '业务代码出现平台直调：' + [...new Set(hit)].join(', ') + '（应经 src/platform 适配层）');
+      error('layering', r, '业务代码出现平台直调：' + [...new Set(hit)].join(', ') + '（应经 game/src/platform 适配层）');
     }
   }
   if (!bad) pass('layering', scanned + ' 个业务文件均无平台直调');
@@ -583,25 +622,25 @@ function checkGenerated() {
   }
   pass('generated', 'config/*.json 校验通过');
 
-  const tablesPath = path.join(ROOT, 'src/generated/tables.js');
+  const tablesPath = path.join(GAME, 'src/generated/tables.js');
   const expectTables = renderTables(tables);
   if (!fs.existsSync(tablesPath)) {
-    error('generated', 'src/generated/tables.js', '文件不存在，请运行 npm run build');
+    error('generated', 'game/src/generated/tables.js', '文件不存在，请运行 npm run build');
   } else if (fs.readFileSync(tablesPath, 'utf8') !== expectTables) {
     if (FIX) {
       fs.writeFileSync(tablesPath, expectTables);
-      pass('generated', 'src/generated/tables.js 已按 config 重写');
+      pass('generated', 'game/src/generated/tables.js 已按 config 重写');
     } else {
-      error('generated', 'src/generated/tables.js', '与 config/*.json 不一致，请运行 npm run build');
+      error('generated', 'game/src/generated/tables.js', '与 config/*.json 不一致，请运行 npm run build');
     }
   } else {
-    pass('generated', 'src/generated/tables.js 与 config/*.json 一致');
+    pass('generated', 'game/src/generated/tables.js 与 config/*.json 一致');
   }
 
-  // 云函数 lib 必须是 src 的逐字节副本（云函数不能引用目录外文件）
+  // 云函数 lib 必须是 game/src 的逐字节副本（云函数不能引用目录外文件）
   let libBad = 0;
   for (const src of CLOUD_LIB_FILES) {
-    const from = path.join(ROOT, src);
+    const from = path.join(GAME, src);
     const to = path.join(ROOT, 'cloudfunctions/rank/lib', src.replace(/^src\//, ''));
     if (!fs.existsSync(to)) {
       libBad++;
@@ -610,10 +649,10 @@ function checkGenerated() {
     }
     if (!fs.readFileSync(from).equals(fs.readFileSync(to))) {
       libBad++;
-      error('generated', rel(to), '与 ' + src + ' 不一致，请运行 npm run build');
+      error('generated', rel(to), '与 game/' + src + ' 不一致，请运行 npm run build');
     }
   }
-  if (!libBad) pass('generated', CLOUD_LIB_FILES.length + ' 个云函数 lib 文件与 src 一致');
+  if (!libBad) pass('generated', CLOUD_LIB_FILES.length + ' 个云函数 lib 文件与 game/src 一致');
 
   // 预览包
   const bundlePath = path.join(ROOT, 'preview/game.bundle.js');

@@ -15,10 +15,10 @@ const Module = require('module');
 const ROOT = path.resolve(__dirname, '..');
 const { makeCtx, makeCanvas, makePlatform } = require(path.join(__dirname, 'helpers/fake.js'));
 
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
-const { createRank } = require(path.join(ROOT, 'src/rank/index.js'));
-const mockCloud = require(path.join(ROOT, 'src/rank/mockCloud.js'));
-const { createSession } = require(path.join(ROOT, 'src/gameplay/session.js'));
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
+const { createRank } = require(path.join(ROOT, 'game', 'src/rank/index.js'));
+const mockCloud = require(path.join(ROOT, 'game', 'src/rank/mockCloud.js'));
+const { createSession } = require(path.join(ROOT, 'game', 'src/gameplay/session.js'));
 
 let pass = 0;
 let fail = 0;
@@ -222,7 +222,7 @@ async function main() {
           return img;
         }
       };
-      const odPath = path.join(ROOT, 'src/openDataContext/index.js');
+      const odPath = path.join(ROOT, 'game', 'src/openDataContext/index.js');
       delete require.cache[require.resolve(odPath)];
       require(odPath);
       return {

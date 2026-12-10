@@ -218,8 +218,8 @@ function validateTables(t) {
       }
       if (!isInt(m.shotsPerGroup) || m.shotsPerGroup < 1) errs.push('mode.' + m.id + ': shotsPerGroup 非法');
       if (m.targetKind !== 'duck' && m.targetKind !== 'clay') errs.push('mode.' + m.id + ': targetKind 必须是 duck/clay');
-      if (typeof m.hasDog !== 'boolean' || typeof m.skyFlashOnEscape !== 'boolean') {
-        errs.push('mode.' + m.id + ': hasDog/skyFlashOnEscape 必须为布尔');
+      if (typeof m.hasDog !== 'boolean') {
+        errs.push('mode.' + m.id + ': hasDog 必须为布尔');
       }
       if (!t.text || !t.text.modeName || !t.text.modeName[m.id]) errs.push('text.modeName 缺少模式 -> ' + m.id);
     });
@@ -229,8 +229,25 @@ function validateTables(t) {
   if (!t.ui || !t.ui.colors || !t.ui.anim || !t.ui.hud || !t.ui.layout || !t.ui.banner || !t.ui.font) {
     errs.push('ui 表缺少 colors/anim/hud/layout/banner/font');
   }
+  if (!t.ui || !t.ui.escape) {
+    errs.push('ui 表缺少 escape（鸭子逃走提示参数）');
+  } else {
+    var esc = t.ui.escape;
+    ['tipFrames', 'tipFadeFrames', 'tipFontPx', 'tipPadX', 'tipPadY', 'tipOffsetY', 'featherCount'].forEach(function (k) {
+      if (!isInt(esc[k]) || esc[k] < 1) errs.push('ui.escape.' + k + ' 必须为正整数');
+    });
+    if (!isInt(esc.featherFrames) || esc.featherFrames < 1) errs.push('ui.escape.featherFrames 必须为正整数');
+    if (!isNum(esc.featherFall) || esc.featherFall <= 0) errs.push('ui.escape.featherFall 必须为正数');
+    if (!isNum(esc.featherSpread) || esc.featherSpread < 0) errs.push('ui.escape.featherSpread 必须为非负数');
+    if (esc.tipFadeFrames > esc.tipFrames) errs.push('ui.escape.tipFadeFrames 不能大于 tipFrames');
+  }
   if (!t.text || typeof t.text.title !== 'string' || !t.text.btn || !t.text.rank) {
     errs.push('text 表缺少 title/btn/rank');
+  }
+  if (!t.text || !Array.isArray(t.text.escapeTips) || !t.text.escapeTips.length) {
+    errs.push('text 表缺少 escapeTips（鸭子逃走提示文案）');
+  } else if (!t.text.escapeTips.every(function (s) { return typeof s === 'string' && s.length > 0; })) {
+    errs.push('text.escapeTips 必须全为非空字符串');
   }
   if (!t.rank || !t.rank.storageKey || !t.rank.cloudFunction || !isInt(t.rank.pageSize)) {
     errs.push('rank 表缺少 storageKey/cloudFunction/pageSize');

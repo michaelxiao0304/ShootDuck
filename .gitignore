@@ -11,3 +11,6 @@ project.private.config.json
 # 本机私密环境文件（禁止提交）
 .env
 .env.*
+
+# 本地 AI 助手工作目录（会话记忆等，不属于工程产物）
+.workbuddy/

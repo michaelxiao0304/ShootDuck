@@ -33,7 +33,7 @@ function section(t) {
   console.log('\n' + t);
 }
 
-const SRC = (rel) => path.join(ROOT, 'src', rel);
+const SRC = (rel) => path.join(ROOT, 'game', 'src', rel);
 function fresh(rel) {
   const abs = SRC(rel);
   delete require.cache[require.resolve(abs)];
@@ -54,18 +54,24 @@ function installDom(d) {
 }
 installDom();
 
-/** mock wx：记录所有调用，便于断言参数与降级 */
+/**
+ * mock wx：记录所有调用，便于断言参数与降级。
+ * 刻意不提供 wx.getCanvas —— 小游戏基础库没有这个 API，
+ * 留着它会让「用不存在的 API 做平台探测」这类缺陷在单测里蒙混过关。
+ * createCanvas 按官方语义模拟：首次调用返回上屏画布，之后都是离屏画布。
+ */
 function makeWx(over) {
   const calls = [];
+  const screen = makeCanvas(300, 150);
+  let created = 0;
   const wx = {
     _calls: calls,
-    getCanvas() {
-      calls.push(['getCanvas']);
-      return makeCanvas(300, 150);
-    },
+    _screen: screen,
     createCanvas() {
       calls.push(['createCanvas']);
-      return makeCanvas(1, 1);
+      created++;
+      // 首次调用 = 上屏画布；之后 = 离屏画布（与官方文档一致）
+      return created === 1 ? screen : makeCanvas(1, 1);
     },
     getWindowInfo() {
       calls.push(['getWindowInfo']);
@@ -176,11 +182,16 @@ async function main() {
 
     global.wx = makeWx();
     p = fresh('platform/index.js');
-    check('有 wx.getCanvas 时选用 wx 适配器', p.name === 'wx', p.name);
+    check('有 wx.createCanvas 时选用 wx 适配器', p.name === 'wx', p.name);
 
-    global.wx = {}; // 有 wx 但没有 getCanvas
+    global.wx = {}; // 有 wx 但没有 createCanvas
     p = fresh('platform/index.js');
-    check('wx 缺少 getCanvas 时退回 web', p.name === 'web', p.name);
+    check('wx 缺少 createCanvas 时退回 web', p.name === 'web', p.name);
+
+    // 回归：小游戏没有 wx.getCanvas，探测条件不能依赖它
+    global.wx = { getCanvas() {} };
+    p = fresh('platform/index.js');
+    check('只有 wx.getCanvas（不存在的 API）时退回 web', p.name === 'web', p.name);
     delete global.wx;
   }
 
@@ -356,9 +367,12 @@ async function main() {
     let p = fresh('platform/wx.js');
 
     check('name = wx', p.name === 'wx');
-    check('getCanvas 转发 wx.getCanvas', p.getCanvas().width === 300 && called(wx, 'getCanvas').length === 1);
+    const main1 = p.getCanvas();
+    const main2 = p.getCanvas();
+    check('getCanvas 用 wx.createCanvas 且缓存同一上屏画布', main1 === wx._screen && main1 === main2 && called(wx, 'createCanvas').length === 1);
     const oc = p.createOffscreenCanvas(40, 20);
-    check('createOffscreenCanvas 用 wx.createCanvas 并设置尺寸', oc.width === 40 && oc.height === 20);
+    check('createOffscreenCanvas 拿到离屏画布并设置尺寸', oc !== wx._screen && oc.width === 40 && oc.height === 20);
+    check('离屏画布不会抢走上屏画布', p.getCanvas() === wx._screen);
     check('requestFrame / cancelFrame 走全局 rAF', p.requestFrame(() => {}) === 5 && !!global.__raf && (p.cancelFrame(5), global.__raf === null));
 
     const info = p.getWindowInfo();
@@ -634,6 +648,17 @@ async function main() {
         bad((t) => (t.mode.rows[0].hasDog = 1)));
     check('text.modeName 缺模式文案被检出', bad((t) => delete t.text.modeName.A));
     check('ui 表缺字段被检出', bad((t) => delete t.ui.hud));
+    check('缺 ui.escape 被检出', bad((t) => delete t.ui.escape));
+    check('ui.escape 数值非法被检出',
+      bad((t) => (t.ui.escape.tipFrames = 0)) &&
+        bad((t) => (t.ui.escape.tipFontPx = 1.5)) &&
+        bad((t) => (t.ui.escape.featherFall = 0)) &&
+        bad((t) => (t.ui.escape.featherSpread = -1)) &&
+        bad((t) => (t.ui.escape.featherFrames = 0)) &&
+        bad((t) => (t.ui.escape.tipFadeFrames = t.ui.escape.tipFrames + 1)));
+    check('缺 text.escapeTips 被检出', bad((t) => delete t.text.escapeTips));
+    check('text.escapeTips 为空数组被检出', bad((t) => (t.text.escapeTips = [])));
+    check('text.escapeTips 含非字符串被检出', bad((t) => (t.text.escapeTips = ['ok', 1])));
     check('text 表缺字段被检出', bad((t) => delete t.text.btn));
     check('rank 表缺字段被检出', bad((t) => delete t.rank.storageKey));
     check('audio 表缺字段被检出', bad((t) => delete t.audio.bgm.pattern));

@@ -18,23 +18,23 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const { makeCtx, makeCanvas, makePlatform } = require(path.join(__dirname, 'helpers/fake.js'));
 
-const tables = require(path.join(ROOT, 'src/generated/tables.js'));
-const { createViewport } = require(path.join(ROOT, 'src/layout/viewport.js'));
-const { createBus } = require(path.join(ROOT, 'src/core/events.js'));
-const { createSave } = require(path.join(ROOT, 'src/save/store.js'));
-const { createAudio } = require(path.join(ROOT, 'src/audio/synth.js'));
-const { createSprites } = require(path.join(ROOT, 'src/render/sprites.js'));
-const { createBackground } = require(path.join(ROOT, 'src/render/background.js'));
-const { createHud } = require(path.join(ROOT, 'src/render/hud.js'));
-const { createUI } = require(path.join(ROOT, 'src/ui/widgets.js'));
-const { createSceneManager } = require(path.join(ROOT, 'src/scene/manager.js'));
-const { createRank } = require(path.join(ROOT, 'src/rank/index.js'));
-const mockCloud = require(path.join(ROOT, 'src/rank/mockCloud.js'));
-const { createSession } = require(path.join(ROOT, 'src/gameplay/session.js'));
-const { createTitleScene } = require(path.join(ROOT, 'src/scene/title.js'));
-const { createPlayScene } = require(path.join(ROOT, 'src/scene/play.js'));
-const { createResultScene } = require(path.join(ROOT, 'src/scene/result.js'));
-const { createRankScene } = require(path.join(ROOT, 'src/scene/rank.js'));
+const tables = require(path.join(ROOT, 'game', 'src/generated/tables.js'));
+const { createViewport } = require(path.join(ROOT, 'game', 'src/layout/viewport.js'));
+const { createBus } = require(path.join(ROOT, 'game', 'src/core/events.js'));
+const { createSave } = require(path.join(ROOT, 'game', 'src/save/store.js'));
+const { createAudio } = require(path.join(ROOT, 'game', 'src/audio/synth.js'));
+const { createSprites } = require(path.join(ROOT, 'game', 'src/render/sprites.js'));
+const { createBackground } = require(path.join(ROOT, 'game', 'src/render/background.js'));
+const { createHud } = require(path.join(ROOT, 'game', 'src/render/hud.js'));
+const { createUI } = require(path.join(ROOT, 'game', 'src/ui/widgets.js'));
+const { createSceneManager } = require(path.join(ROOT, 'game', 'src/scene/manager.js'));
+const { createRank } = require(path.join(ROOT, 'game', 'src/rank/index.js'));
+const mockCloud = require(path.join(ROOT, 'game', 'src/rank/mockCloud.js'));
+const { createSession } = require(path.join(ROOT, 'game', 'src/gameplay/session.js'));
+const { createTitleScene } = require(path.join(ROOT, 'game', 'src/scene/title.js'));
+const { createPlayScene } = require(path.join(ROOT, 'game', 'src/scene/play.js'));
+const { createResultScene } = require(path.join(ROOT, 'game', 'src/scene/result.js'));
+const { createRankScene } = require(path.join(ROOT, 'game', 'src/scene/rank.js'));
 
 let pass = 0;
 let fail = 0;
@@ -506,18 +506,45 @@ async function main() {
     check('Game C 不出现猎狗', !sawDogC);
     check('Game C 绘制泥鸽（配置表配色）', sawClay);
 
-    // 逃跑时天空闪色（仅 Game A）
+    // 鸭子逃走：头顶小气泡 + 飘落羽毛（不再整屏刷色、不再放大字）
+    const E = tables.ui.escape;
     const app7 = makeApp();
     const play7 = createPlayScene(app7, { mode: 'A', seed: 77 });
     app7.scenes.replace(play7);
-    let flashed = false;
-    for (let i = 0; i < 3000 && !flashed; i++) {
+    const hasBubble = (c) => c.fillColors.indexOf(tables.ui.colors.escapeTipBg) >= 0;
+    const tipText = (c) => c.texts.find((t) => tables.text.escapeTips.indexOf(t.text) >= 0);
+    let tipFrame = null;
+    let tipCtx = null;
+    for (let i = 0; i < 3000 && !tipFrame; i++) {
       play7.update();
       const c7 = makeCtx();
       play7.draw(c7);
-      if (c7.rects.some((r) => r.color === tables.ui.colors.skyFlash)) flashed = true;
+      if (hasBubble(c7) && tipText(c7)) {
+        tipFrame = i;
+        tipCtx = c7;
+      }
     }
-    check('Game A 鸭子逃走时天空闪色', flashed);
+    check('Game A 鸭子逃走时冒出小气泡', tipFrame !== null);
+    const tip = tipText(tipCtx);
+    check('气泡文案取自 text.escapeTips', !!tip);
+    check('气泡用小字号（不是放大字）', tip && tip.font.indexOf('bold ' + E.tipFontPx + 'px') === 0, tip && tip.font);
+    check('气泡跟随逃走的鸭子', (() => {
+      const duck = app7.debugSession.targets.find((t) => t.escaping && t.state === 'fly');
+      return !!duck && Math.abs(tip.x - duck.x) <= 4;
+    })(), { tipX: tip && tip.x });
+    check('同时飘落羽毛', tipCtx.rects.some((r) => r.color === tables.ui.colors.feather && r.w === 2 && r.h === 1));
+    check('不再整屏刷色（没有覆盖整片天空的纯色块）',
+      !tipCtx.rects.some((r) => r.color !== '#000000' && r.w >= tables.global.core.w && r.h >= tables.global.field.horizonY),
+      tipCtx.rects.filter((r) => r.w >= tables.global.core.w && r.h >= tables.global.field.horizonY));
+    // 气泡是短暂的：tipFrames 帧后消失
+    let gone = false;
+    for (let i = 0; i < E.tipFrames + 2 && !gone; i++) {
+      play7.update();
+      const c7 = makeCtx();
+      play7.draw(c7);
+      gone = !hasBubble(c7);
+    }
+    check('气泡在 tipFrames 帧后消失', gone);
 
     // 随机种子：不传 seed 也能开局
     const app8 = makeApp();
