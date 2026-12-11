@@ -123,7 +123,9 @@ function createPlayScene(app, params) {
               duckType: lastHitType
             };
           }
-          if (e.dog) app.audio.play(e.dog === 'laugh' ? 'laugh' : 'dog');
+          // 狗叼回击落的鸭子时"汪汪"两声；空手而归才是嘲笑
+          if (e.dog === 'hold') app.audio.play('bark');
+          else if (e.dog === 'laugh') app.audio.play('laugh');
           break;
         case 'roundEnd':
           if (e.perfect) {

@@ -31,9 +31,9 @@ var platform = require('./platform/index.js');
 var loadTables = require('./config/index.js').loadTables;
 var createViewport = require('./layout/viewport.js').createViewport;
 var createLoop = require('./core/loop.js').createLoop;
-var createBus = require('./core/events.js').createBus;
 var createSave = require('./save/store.js').createSave;
 var createAudio = require('./audio/synth.js').createAudio;
+var font = require('./render/font.js');
 var createSprites = require('./render/sprites.js').createSprites;
 var createBackground = require('./render/background.js').createBackground;
 var createHud = require('./render/hud.js').createHud;
@@ -71,6 +71,9 @@ function boot() {
   var canvas = platform.getCanvas();
   var ctx = canvas.getContext('2d');
 
+  // 点阵字烘焙到离屏画布：HUD 每帧只发 drawImage，不再逐像素 fillRect
+  font.setCanvasFactory(platform.createOffscreenCanvas);
+
   var vp = createViewport(platform, tables);
   var save = createSave(platform, tables);
   var audio = createAudio(platform, tables, save);
@@ -82,8 +85,7 @@ function boot() {
     ctx: ctx,
     vp: vp,
     save: save,
-    audio: audio,
-    bus: createBus()
+    audio: audio
   };
 
   app.sprites = createSprites(platform, tables);
@@ -138,9 +140,12 @@ function boot() {
 
   function resize() {
     vp.compute();
-    canvas.width = vp.W;
-    canvas.height = vp.H;
-    app.bg.rebuild(vp);
+    // 赋相同的宽高也会清空画布并重新分配显存；尺寸没变时跳过
+    if (canvas.width !== vp.W || canvas.height !== vp.H) {
+      canvas.width = vp.W;
+      canvas.height = vp.H;
+      app.bg.rebuild(vp);
+    }
     app.scenes.notifyResize();
   }
   app.resize = resize;
@@ -1302,15 +1307,26 @@ module.exports = {
         "noteDur": 0.08,
         "vol": 0.3
       },
-      "dog": {
-        "wave": "square",
-        "notes": [
-          180,
-          220,
-          180
+      "bark": {
+        "wave": "bark",
+        "start": [
+          640,
+          580
         ],
-        "noteDur": 0.07,
-        "vol": 0.3
+        "peak": [
+          760,
+          700
+        ],
+        "end": [
+          340,
+          300
+        ],
+        "dur": 0.3,
+        "gap": 0.38,
+        "attack": 0.015,
+        "hold": 0.55,
+        "slide": 0.5,
+        "vol": 0.45
       },
       "laugh": {
         "wave": "square",
@@ -1934,35 +1950,6 @@ function createLoop(opts) {
 module.exports = { createLoop: createLoop };
 
 };
-__mods["game/src/core/events.js"] = function(module, exports, require){
-'use strict';
-
-/** 极简事件总线：框架层内部解耦用（场景、音频、埋点）。 */
-function createBus() {
-  var map = {};
-
-  return {
-    on: function (name, fn) {
-      (map[name] = map[name] || []).push(fn);
-    },
-    off: function (name, fn) {
-      var list = map[name];
-      if (!list) return;
-      for (var i = list.length - 1; i >= 0; i--) {
-        if (list[i] === fn) list.splice(i, 1);
-      }
-    },
-    emit: function (name, payload) {
-      var list = map[name];
-      if (!list) return;
-      for (var i = 0; i < list.length; i++) list[i](payload);
-    }
-  };
-}
-
-module.exports = { createBus: createBus };
-
-};
 __mods["game/src/save/store.js"] = function(module, exports, require){
 'use strict';
 
@@ -2037,6 +2024,7 @@ function createAudio(platform, tables, save) {
   var muted = !!save.get(save.keys.mute);
   var unlocked = false;
   var bgmTimer = null;
+  var bgmWasPlaying = false; // 挂起前 BGM 是否在播，回前台据此恢复
   var step = 0;
 
   function ensure() {
@@ -2062,6 +2050,42 @@ function createAudio(platform, tables, save) {
     o.stop(when + dur + 0.02);
   }
 
+  /**
+   * 犬吠：两声"汪—汪"。
+   *
+   * 声学特征（缺一就会变成"咚"或"哔"）：
+   * - 频率中频起音后先微微上扬到峰值，再维持一段，最后才下滑收尾；
+   * - 终点不低于 300Hz——手机小喇叭对更低频响应很弱，滑太低就成闷响；
+   * - 包络必须有持续段：快起音 → 保持 → 尾部衰减。
+   *   起音后立刻衰减是打击式包络，听感是"咚"而不是叫声。
+   */
+  function bark(when, d, gain) {
+    for (var i = 0; i < d.start.length; i++) {
+      var t = when + i * d.gap;
+      var attackAt = t + d.attack;
+      var slideAt = t + d.dur * d.slide;
+      var holdAt = t + d.dur * d.hold;
+      var endAt = t + d.dur;
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'sawtooth';
+      // 起音 → 上扬（"汪"的开口）→ 维持 → 下滑收尾
+      o.frequency.setValueAtTime(d.start[i], t);
+      o.frequency.exponentialRampToValueAtTime(d.peak[i], attackAt);
+      o.frequency.setValueAtTime(d.peak[i], slideAt);
+      o.frequency.exponentialRampToValueAtTime(d.end[i], endAt);
+      // 快起音 → 保持中频主体（"汪"的持续段）→ 尾部才衰减
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, attackAt);
+      g.gain.setValueAtTime(gain, holdAt);
+      g.gain.exponentialRampToValueAtTime(0.0001, endAt);
+      o.connect(g);
+      g.connect(master);
+      o.start(t);
+      o.stop(endAt + 0.02);
+    }
+  }
+
   function noise(when, dur, gain) {
     var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
     var buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -2083,6 +2107,10 @@ function createAudio(platform, tables, save) {
     if (!ensure()) return;
     if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
     var t0 = ctx.currentTime + 0.01;
+    if (d.wave === 'bark') {
+      bark(t0, d, d.vol * vol.sfxVolume);
+      return;
+    }
     if (d.wave === 'noise') {
       noise(t0, d.dur, d.vol * vol.sfxVolume);
       return;
@@ -2093,7 +2121,9 @@ function createAudio(platform, tables, save) {
   }
 
   function bgmTick() {
-    if (!ctx || muted) return;
+    // 挂起期间 currentTime 冻结：若定时器仍在跑，每个音符都会被排到同一时刻，
+    // 恢复瞬间会一起炸响。suspend() 已清定时器，这里是第二道保险。
+    if (!ctx || muted || ctx.state === 'suspended') return;
     var b = cfg.bgm;
     var n = b.pattern[step % b.pattern.length];
     step++;
@@ -2101,18 +2131,23 @@ function createAudio(platform, tables, save) {
     tone(b.wave, b.root * Math.pow(2, n / 12), ctx.currentTime + 0.01, b.stepSec * 0.9, b.vol * vol.bgmVolume);
   }
 
-  return {
-    play: play,
+  function startBgm() {
+    if (bgmTimer) return;
+    bgmTimer = platform.setInterval(bgmTick, cfg.bgm.stepSec * 1000);
+  }
 
-    startBgm: function () {
-      if (bgmTimer) return;
-      bgmTimer = platform.setInterval(bgmTick, cfg.bgm.stepSec * 1000);
-    },
-    stopBgm: function () {
-      if (!bgmTimer) return;
+  function stopBgm() {
+    if (bgmTimer) {
       platform.clearInterval(bgmTimer);
       bgmTimer = null;
-    },
+    }
+    bgmWasPlaying = false; // 显式停止后，回前台不再自动恢复
+  }
+
+  return {
+    play: play,
+    startBgm: startBgm,
+    stopBgm: stopBgm,
 
     /** 首次触摸时调用：创建/恢复 AudioContext */
     unlock: function () {
@@ -2130,16 +2165,179 @@ function createAudio(platform, tables, save) {
       if (master) master.gain.value = muted ? 0 : 1;
     },
 
+    /** 切后台：停掉 BGM 定时器，记住是否要恢复 */
     suspend: function () {
+      if (bgmTimer) {
+        platform.clearInterval(bgmTimer);
+        bgmTimer = null;
+        bgmWasPlaying = true;
+      }
       if (ctx && ctx.suspend) ctx.suspend();
     },
+    /** 回前台：恢复上下文；只有挂起前在播的 BGM 才自动恢复 */
     resume: function () {
       if (ctx && ctx.resume) ctx.resume();
+      if (bgmWasPlaying && !bgmTimer) {
+        bgmWasPlaying = false;
+        startBgm();
+      }
     }
   };
 }
 
 module.exports = { createAudio: createAudio };
+
+};
+__mods["game/src/render/font.js"] = function(module, exports, require){
+'use strict';
+
+/**
+ * 原创 5×7 点阵字体（英文大写、数字、常用符号）。
+ * 每个字形 7 行、每行 5 bit，高位在左，用 14 个十六进制字符表示。
+ * 仅用于 HUD 与横幅等 ASCII 文本；中文用系统字体绘制（见 ui/widgets.js）。
+ *
+ * 性能：点阵字原本每帧逐像素 fillRect，HUD 一帧要发几百次绘制调用。
+ * 注入离屏画布能力后，按「字符 × 字号 × 颜色」烘焙成小图，绘制时只发一次 drawImage。
+ * 未注入时退回逐像素路径（测试替身 / 无离屏能力的平台仍可用）。
+ */
+var GLYPHS = {
+  '0': '0E11131519110E',
+  '1': '040C040404040E',
+  '2': '0E11010204081F',
+  '3': '1E01010E01011E',
+  '4': '02060A121F0202',
+  '5': '1F101E0101110E',
+  '6': '0608101E11110E',
+  '7': '1F010204080808',
+  '8': '0E11110E11110E',
+  '9': '0E11110F01020C',
+  A: '0E11111F111111',
+  B: '1E11111E11111E',
+  C: '0E11101010110E',
+  D: '1E11111111111E',
+  E: '1F10101E10101F',
+  F: '1F10101E101010',
+  G: '0E11101711110F',
+  H: '1111111F111111',
+  I: '0E04040404040E',
+  J: '0702020202120C',
+  K: '11121418141211',
+  L: '1010101010101F',
+  M: '111B1515111111',
+  N: '11191513111111',
+  O: '0E11111111110E',
+  P: '1E11111E101010',
+  Q: '0E11111115120D',
+  R: '1E11111E141211',
+  S: '0F10100E01011E',
+  T: '1F040404040404',
+  U: '1111111111110E',
+  V: '11111111110A04',
+  W: '11111115151B11',
+  X: '11110A040A1111',
+  Y: '11110A04040404',
+  Z: '1F01020408101F',
+  ' ': '00000000000000',
+  '!': '04040404040004',
+  '.': '00000000000C0C',
+  ':': '000C0C000C0C00',
+  '-': '0000001F000000',
+  '/': '01010204081010',
+  '+': '0004041F040400',
+  '?': '0E110102040004',
+  '%': '18190204081303',
+  '*': '00150E1F0E1500',
+  '=': '00001F001F0000'
+};
+
+var CHAR_W = 6; // 5 列 + 1 列间隔
+var CHAR_H = 7;
+var cache = {};
+var bakeCache = {};
+var canvasFactory = null;
+
+/** 注入离屏画布能力（由组合根传入 platform.createOffscreenCanvas） */
+function setCanvasFactory(fn) {
+  if (canvasFactory === fn) return;
+  canvasFactory = typeof fn === 'function' ? fn : null;
+  bakeCache = {}; // 平台切换后旧画布不可复用
+}
+
+function glyph(ch) {
+  var g = GLYPHS[ch];
+  if (!g) g = GLYPHS['?'];
+  if (!cache[ch]) {
+    var rows = [];
+    for (var i = 0; i < CHAR_H; i++) rows.push(parseInt(g.substr(i * 2, 2), 16));
+    cache[ch] = rows;
+  }
+  return cache[ch];
+}
+
+function measure(text, scale) {
+  scale = scale || 1;
+  var n = String(text).length;
+  return n ? n * CHAR_W * scale - scale : 0;
+}
+
+/** 把单个字形烘焙成小图；同字符 / 字号 / 颜色只烘焙一次 */
+function baked(ch, color, scale) {
+  var key = ch + '|' + scale + '|' + color;
+  var c = bakeCache[key];
+  if (c) return c;
+  c = canvasFactory(CHAR_W * scale, CHAR_H * scale);
+  var bc = c.getContext('2d');
+  bc.imageSmoothingEnabled = false;
+  bc.fillStyle = color;
+  var rows = glyph(ch);
+  for (var r = 0; r < CHAR_H; r++) {
+    var bits = rows[r];
+    if (!bits) continue;
+    for (var col = 0; col < 5; col++) {
+      if (bits & (16 >> col)) bc.fillRect(col * scale, r * scale, scale, scale);
+    }
+  }
+  bakeCache[key] = c;
+  return c;
+}
+
+function draw(ctx, text, x, y, color, scale) {
+  scale = scale || 1;
+  var s = String(text).toUpperCase();
+  var i;
+  if (canvasFactory) {
+    for (i = 0; i < s.length; i++) {
+      ctx.drawImage(baked(s.charAt(i), color, scale), x + i * CHAR_W * scale, y);
+    }
+    return;
+  }
+  // 无离屏画布时逐像素绘制，行为与烘焙路径一致
+  ctx.fillStyle = color;
+  for (i = 0; i < s.length; i++) {
+    var rows = glyph(s.charAt(i));
+    var bx = x + i * CHAR_W * scale;
+    for (var r = 0; r < CHAR_H; r++) {
+      var bits = rows[r];
+      if (!bits) continue;
+      for (var c = 0; c < 5; c++) {
+        if (bits & (16 >> c)) ctx.fillRect(bx + c * scale, y + r * scale, scale, scale);
+      }
+    }
+  }
+}
+
+function drawCentered(ctx, text, cx, y, color, scale) {
+  draw(ctx, text, Math.round(cx - measure(text, scale) / 2), y, color, scale);
+}
+
+module.exports = {
+  draw: draw,
+  drawCentered: drawCentered,
+  measure: measure,
+  setCanvasFactory: setCanvasFactory,
+  CHAR_W: CHAR_W,
+  CHAR_H: CHAR_H
+};
 
 };
 __mods["game/src/render/sprites.js"] = function(module, exports, require){
@@ -2555,109 +2753,6 @@ function createHud(tables) {
 }
 
 module.exports = { createHud: createHud };
-
-};
-__mods["game/src/render/font.js"] = function(module, exports, require){
-'use strict';
-
-/**
- * 原创 5×7 点阵字体（英文大写、数字、常用符号）。
- * 每个字形 7 行、每行 5 bit，高位在左，用 14 个十六进制字符表示。
- * 仅用于 HUD 与横幅等 ASCII 文本；中文用系统字体绘制（见 ui/widgets.js）。
- */
-var GLYPHS = {
-  '0': '0E11131519110E',
-  '1': '040C040404040E',
-  '2': '0E11010204081F',
-  '3': '1E01010E01011E',
-  '4': '02060A121F0202',
-  '5': '1F101E0101110E',
-  '6': '0608101E11110E',
-  '7': '1F010204080808',
-  '8': '0E11110E11110E',
-  '9': '0E11110F01020C',
-  A: '0E11111F111111',
-  B: '1E11111E11111E',
-  C: '0E11101010110E',
-  D: '1E11111111111E',
-  E: '1F10101E10101F',
-  F: '1F10101E101010',
-  G: '0E11101711110F',
-  H: '1111111F111111',
-  I: '0E04040404040E',
-  J: '0702020202120C',
-  K: '11121418141211',
-  L: '1010101010101F',
-  M: '111B1515111111',
-  N: '11191513111111',
-  O: '0E11111111110E',
-  P: '1E11111E101010',
-  Q: '0E11111115120D',
-  R: '1E11111E141211',
-  S: '0F10100E01011E',
-  T: '1F040404040404',
-  U: '1111111111110E',
-  V: '11111111110A04',
-  W: '11111115151B11',
-  X: '11110A040A1111',
-  Y: '11110A04040404',
-  Z: '1F01020408101F',
-  ' ': '00000000000000',
-  '!': '04040404040004',
-  '.': '00000000000C0C',
-  ':': '000C0C000C0C00',
-  '-': '0000001F000000',
-  '/': '01010204081010',
-  '+': '0004041F040400',
-  '?': '0E110102040004',
-  '%': '18190204081303',
-  '*': '00150E1F0E1500',
-  '=': '00001F001F0000'
-};
-
-var CHAR_W = 6; // 5 列 + 1 列间隔
-var CHAR_H = 7;
-var cache = {};
-
-function glyph(ch) {
-  var g = GLYPHS[ch];
-  if (!g) g = GLYPHS['?'];
-  if (!cache[ch]) {
-    var rows = [];
-    for (var i = 0; i < CHAR_H; i++) rows.push(parseInt(g.substr(i * 2, 2), 16));
-    cache[ch] = rows;
-  }
-  return cache[ch];
-}
-
-function measure(text, scale) {
-  scale = scale || 1;
-  var n = String(text).length;
-  return n ? n * CHAR_W * scale - scale : 0;
-}
-
-function draw(ctx, text, x, y, color, scale) {
-  scale = scale || 1;
-  var s = String(text).toUpperCase();
-  ctx.fillStyle = color;
-  for (var i = 0; i < s.length; i++) {
-    var rows = glyph(s.charAt(i));
-    var bx = x + i * CHAR_W * scale;
-    for (var r = 0; r < CHAR_H; r++) {
-      var bits = rows[r];
-      if (!bits) continue;
-      for (var c = 0; c < 5; c++) {
-        if (bits & (16 >> c)) ctx.fillRect(bx + c * scale, y + r * scale, scale, scale);
-      }
-    }
-  }
-}
-
-function drawCentered(ctx, text, cx, y, color, scale) {
-  draw(ctx, text, Math.round(cx - measure(text, scale) / 2), y, color, scale);
-}
-
-module.exports = { draw: draw, drawCentered: drawCentered, measure: measure, CHAR_W: CHAR_W, CHAR_H: CHAR_H };
 
 };
 __mods["game/src/ui/widgets.js"] = function(module, exports, require){
@@ -3880,7 +3975,9 @@ function createPlayScene(app, params) {
               duckType: lastHitType
             };
           }
-          if (e.dog) app.audio.play(e.dog === 'laugh' ? 'laugh' : 'dog');
+          // 狗叼回击落的鸭子时"汪汪"两声；空手而归才是嘲笑
+          if (e.dog === 'hold') app.audio.play('bark');
+          else if (e.dog === 'laugh') app.audio.play('laugh');
           break;
         case 'roundEnd':
           if (e.perfect) {

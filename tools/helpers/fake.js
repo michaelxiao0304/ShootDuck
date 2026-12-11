@@ -129,13 +129,16 @@ function makeAudioContext() {
       const g = {
         gain: {
           value: 1,
+          _events: [],
           setValueAtTime(v, t) {
             this._v = v;
             this._t = t;
+            this._events.push(['set', v, t]);
           },
           exponentialRampToValueAtTime(v, t) {
             this._ramp = v;
             this._rampT = t;
+            this._events.push(['ramp', v, t]);
           }
         },
         connect(node) {
@@ -148,7 +151,20 @@ function makeAudioContext() {
     createOscillator() {
       const o = {
         type: 'square',
-        frequency: { value: 0 },
+        frequency: {
+          value: 0,
+          _events: [],
+          setValueAtTime(v, t) {
+            this.value = v;
+            this._set = v;
+            this._events.push(['set', v, t]);
+          },
+          exponentialRampToValueAtTime(v, t) {
+            this.value = v;
+            this._ramp = v;
+            this._events.push(['ramp', v, t]);
+          }
+        },
         connect(node) {
           this._to = node;
         },

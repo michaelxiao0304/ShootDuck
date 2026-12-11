@@ -628,15 +628,26 @@ module.exports = {
         "noteDur": 0.08,
         "vol": 0.3
       },
-      "dog": {
-        "wave": "square",
-        "notes": [
-          180,
-          220,
-          180
+      "bark": {
+        "wave": "bark",
+        "start": [
+          640,
+          580
         ],
-        "noteDur": 0.07,
-        "vol": 0.3
+        "peak": [
+          760,
+          700
+        ],
+        "end": [
+          340,
+          300
+        ],
+        "dur": 0.3,
+        "gap": 0.38,
+        "attack": 0.015,
+        "hold": 0.55,
+        "slide": 0.5,
+        "vol": 0.45
       },
       "laugh": {
         "wave": "square",

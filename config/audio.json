@@ -4,7 +4,7 @@
     "shot":    { "wave": "noise",    "dur": 0.12, "vol": 0.5 },
     "hit":     { "wave": "square",   "notes": [880, 660], "noteDur": 0.05, "vol": 0.35 },
     "escape":  { "wave": "triangle", "notes": [300, 240, 180], "noteDur": 0.08, "vol": 0.3 },
-    "dog":     { "wave": "square",   "notes": [180, 220, 180], "noteDur": 0.07, "vol": 0.3 },
+    "bark":    { "wave": "bark", "start": [640, 580], "peak": [760, 700], "end": [340, 300], "dur": 0.3, "gap": 0.38, "attack": 0.015, "hold": 0.55, "slide": 0.5, "vol": 0.45 },
     "laugh":   { "wave": "square",   "notes": [400, 320, 400, 320], "noteDur": 0.09, "vol": 0.28 },
     "ui":      { "wave": "square",   "notes": [660], "noteDur": 0.04, "vol": 0.22 },
     "round":   { "wave": "square",   "notes": [523, 659, 784], "noteDur": 0.09, "vol": 0.32 },

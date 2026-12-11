@@ -506,6 +506,31 @@ async function main() {
     check('Game C 不出现猎狗', !sawDogC);
     check('Game C 绘制泥鸽（配置表配色）', sawClay);
 
+    // 狗叼回击落的鸭子时汪汪两声；空手而归才是嘲笑
+    const barkApp = makeApp();
+    const barkPlay = createPlayScene(barkApp, { mode: 'A', seed: 4242 });
+    barkApp.scenes.replace(barkPlay);
+    const barkCalls = [];
+    barkApp.audio.play = (n) => barkCalls.push(n);
+    const bs = barkApp.debugSession;
+    while (bs.phase !== 'play') barkPlay.update();
+    const btarget = bs.targets.find((t) => t.state === 'fly');
+    barkPlay.onTap(toCss(barkApp, btarget.x, btarget.y));
+    barkCalls.length = 0;
+    let bguard = 0;
+    while (bs.phase !== 'groupShow' && bguard++ < 5000) barkPlay.update();
+    check('狗叼回鸭子时播放汪汪声', barkCalls.indexOf('bark') >= 0, barkCalls);
+    check('汪汪声配置含上扬峰值与持续段', !!tables.audio.sfx.bark && tables.audio.sfx.bark.start.length === 2 && tables.audio.sfx.bark.wave === 'bark' && tables.audio.sfx.bark.peak.length === 2 && tables.audio.sfx.bark.hold > 0 && tables.audio.sfx.bark.slide > 0);
+
+    const noHitApp = makeApp();
+    const noHitPlay = createPlayScene(noHitApp, { mode: 'A', seed: 7777 });
+    noHitApp.scenes.replace(noHitPlay);
+    const noHitCalls = [];
+    noHitApp.audio.play = (n) => noHitCalls.push(n);
+    let nhGuard = 0;
+    while (noHitApp.debugSession.phase !== 'groupShow' && nhGuard++ < 5000) noHitPlay.update();
+    check('空手而归时播放嘲笑而非汪汪', noHitCalls.indexOf('laugh') >= 0 && noHitCalls.indexOf('bark') < 0, noHitCalls);
+
     // 鸭子逃走：头顶小气泡 + 飘落羽毛（不再整屏刷色、不再放大字）
     const E = tables.ui.escape;
     const app7 = makeApp();

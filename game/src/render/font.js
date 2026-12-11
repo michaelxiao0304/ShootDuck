@@ -4,6 +4,10 @@
  * 原创 5×7 点阵字体（英文大写、数字、常用符号）。
  * 每个字形 7 行、每行 5 bit，高位在左，用 14 个十六进制字符表示。
  * 仅用于 HUD 与横幅等 ASCII 文本；中文用系统字体绘制（见 ui/widgets.js）。
+ *
+ * 性能：点阵字原本每帧逐像素 fillRect，HUD 一帧要发几百次绘制调用。
+ * 注入离屏画布能力后，按「字符 × 字号 × 颜色」烘焙成小图，绘制时只发一次 drawImage。
+ * 未注入时退回逐像素路径（测试替身 / 无离屏能力的平台仍可用）。
  */
 var GLYPHS = {
   '0': '0E11131519110E',
@@ -58,6 +62,15 @@ var GLYPHS = {
 var CHAR_W = 6; // 5 列 + 1 列间隔
 var CHAR_H = 7;
 var cache = {};
+var bakeCache = {};
+var canvasFactory = null;
+
+/** 注入离屏画布能力（由组合根传入 platform.createOffscreenCanvas） */
+function setCanvasFactory(fn) {
+  if (canvasFactory === fn) return;
+  canvasFactory = typeof fn === 'function' ? fn : null;
+  bakeCache = {}; // 平台切换后旧画布不可复用
+}
 
 function glyph(ch) {
   var g = GLYPHS[ch];
@@ -76,11 +89,40 @@ function measure(text, scale) {
   return n ? n * CHAR_W * scale - scale : 0;
 }
 
+/** 把单个字形烘焙成小图；同字符 / 字号 / 颜色只烘焙一次 */
+function baked(ch, color, scale) {
+  var key = ch + '|' + scale + '|' + color;
+  var c = bakeCache[key];
+  if (c) return c;
+  c = canvasFactory(CHAR_W * scale, CHAR_H * scale);
+  var bc = c.getContext('2d');
+  bc.imageSmoothingEnabled = false;
+  bc.fillStyle = color;
+  var rows = glyph(ch);
+  for (var r = 0; r < CHAR_H; r++) {
+    var bits = rows[r];
+    if (!bits) continue;
+    for (var col = 0; col < 5; col++) {
+      if (bits & (16 >> col)) bc.fillRect(col * scale, r * scale, scale, scale);
+    }
+  }
+  bakeCache[key] = c;
+  return c;
+}
+
 function draw(ctx, text, x, y, color, scale) {
   scale = scale || 1;
   var s = String(text).toUpperCase();
+  var i;
+  if (canvasFactory) {
+    for (i = 0; i < s.length; i++) {
+      ctx.drawImage(baked(s.charAt(i), color, scale), x + i * CHAR_W * scale, y);
+    }
+    return;
+  }
+  // 无离屏画布时逐像素绘制，行为与烘焙路径一致
   ctx.fillStyle = color;
-  for (var i = 0; i < s.length; i++) {
+  for (i = 0; i < s.length; i++) {
     var rows = glyph(s.charAt(i));
     var bx = x + i * CHAR_W * scale;
     for (var r = 0; r < CHAR_H; r++) {
@@ -97,4 +139,11 @@ function drawCentered(ctx, text, cx, y, color, scale) {
   draw(ctx, text, Math.round(cx - measure(text, scale) / 2), y, color, scale);
 }
 
-module.exports = { draw: draw, drawCentered: drawCentered, measure: measure, CHAR_W: CHAR_W, CHAR_H: CHAR_H };
+module.exports = {
+  draw: draw,
+  drawCentered: drawCentered,
+  measure: measure,
+  setCanvasFactory: setCanvasFactory,
+  CHAR_W: CHAR_W,
+  CHAR_H: CHAR_H
+};

@@ -86,10 +86,10 @@ section('基线：当前仓库应通过');
 section('1. 语法检查');
 {
   const dir = clone();
-  patch(dir, 'game/src/core/events.js', (s) => s + '\nfunction broken( {\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\nfunction broken( {\n');
   const r = runLint(dir);
   check('语法错误被拦下', !r.ok && r.groups.includes('syntax'), r.groups);
-  check('错误定位到具体文件', r.errors.some((e) => e.group === 'syntax' && /events\.js/.test(e.file)), r.errors);
+  check('错误定位到具体文件', r.errors.some((e) => e.group === 'syntax' && /loop\.js/.test(e.file)), r.errors);
 }
 
 /* ---------- 2. 模块 ---------- */
@@ -132,14 +132,14 @@ for (const [label, inject] of [
   ['展开语法', 'var arr = [1]; var b2 = [...arr];']
 ]) {
   const dir = clone();
-  patch(dir, 'game/src/core/events.js', (s) => s + '\n' + inject + '\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\n' + inject + '\n');
   const r = runLint(dir);
   check(label + ' 被拦下', r.groups.includes('es5'), r.groups);
 }
 {
   // 注释与字符串里的 ES6 字样不应误报
   const dir = clone();
-  patch(dir, 'game/src/core/events.js', (s) => s + '\n// 注释里的 => 和 `反引号` 不算\nvar str = "字符串里的 => 也不算";\n/* const x */\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\n// 注释里的 => 和 `反引号` 不算\nvar str = "字符串里的 => 也不算";\n/* const x */\n');
   const r = runLint(dir);
   check('注释 / 字符串里的 ES6 字样不误报', !r.groups.includes('es5'), r.groups);
 }
@@ -284,14 +284,14 @@ section('8. 敏感信息');
   const dir = clone();
   // 假令牌用拼接构造：避免本测试文件自身被 lint 的敏感信息规则命中
   const fakeToken = 'github' + '_pat_' + '11ABBIPFA0MRS2d2zaS8Id_5jBcumq4U0TK';
-  patch(dir, 'game/src/core/events.js', (s) => s + '\nvar token = "' + fakeToken + '";\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\nvar token = "' + fakeToken + '";\n');
   const r = runLint(dir);
   check('GitHub 令牌被拦下', r.errors.some((e) => e.group === 'secret'), r.errors);
 }
 {
   const dir = clone();
   const fakeKey = '-----BEGIN ' + 'RSA PRIVATE KEY' + '-----';
-  patch(dir, 'game/src/core/events.js', (s) => s + '\nvar key = "' + fakeKey + '";\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\nvar key = "' + fakeKey + '";\n');
   const r = runLint(dir);
   check('私钥被拦下', r.errors.some((e) => e.group === 'secret' && /私钥/.test(e.message)), r.errors);
 }
@@ -313,14 +313,14 @@ section('8. 敏感信息');
   // AppSecret 才是真正敏感的数据（官方明确不得出现在小程序包内）
   const dir = clone();
   const fakeSecret = '0123456789abcdef' + '0123456789abcdef';
-  patch(dir, 'game/src/core/events.js', (s) => s + '\nvar appSecret = "' + fakeSecret + '";\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\nvar appSecret = "' + fakeSecret + '";\n');
   const r = runLint(dir);
   check('AppSecret 被拦下', r.errors.some((e) => e.group === 'secret' && /AppSecret/.test(e.message)), r.errors);
 }
 {
   const dir = clone();
   const fakeSecret = '0123456789abcdef' + '0123456789abcdef';
-  patch(dir, 'game/src/core/events.js', (s) => s + '\nvar cfg = { "appSecret": "' + fakeSecret + '" };\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\nvar cfg = { "appSecret": "' + fakeSecret + '" };\n');
   const r = runLint(dir);
   check('JSON 形式的 "appSecret" 也被拦下', r.errors.some((e) => e.group === 'secret'), r.errors);
 }
@@ -341,7 +341,7 @@ section('9. 生成产物一致性');
 }
 {
   const dir = clone();
-  patch(dir, 'game/src/core/events.js', (s) => s + '\n/* 改动后预览包未重新打包 */\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\n/* 改动后预览包未重新打包 */\n');
   const r = runLint(dir);
   check('src 改动后预览包未重新打包被拦下', r.errors.some((e) => e.group === 'generated' && /bundle/.test(e.file)), r.errors);
 }
@@ -357,7 +357,7 @@ section('9. 生成产物一致性');
 section('--fix 自动修复生成产物');
 {
   const dir = clone();
-  patch(dir, 'game/src/core/events.js', (s) => s + '\n/* 需要重新打包 */\n');
+  patch(dir, 'game/src/core/loop.js', (s) => s + '\n/* 需要重新打包 */\n');
   const before = runLint(dir);
   check('修复前报错', !before.ok && before.groups.includes('generated'), before.groups);
   const r = spawnSync(process.execPath, [path.join(dir, 'tools/lint.js'), '--fix', '--json'], { cwd: dir, encoding: 'utf8' });

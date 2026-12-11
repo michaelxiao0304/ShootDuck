@@ -22,13 +22,13 @@ npm run verify                # build + lint + test 一把跑完
 | `npm run test:logic` | 玩法逻辑、配置表校验、数值表、防作弊重放 | 53 |
 | `npm run test:framework` | 固定步长主循环、事件总线、横屏布局换算、云函数 lib、分层约束 | 39 |
 | `npm run test:platform` | 平台适配层（wx / web 全接口与降级）、存档、配置加载、随机数 | 155 |
-| `npm run test:render` | 像素形状、点阵字体、精灵烘焙与缓存、分层背景、HUD、音频合成、UI 组件 | 145 |
-| `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路 | 113 |
+| `npm run test:render` | 像素形状、点阵字体（离屏烘焙缓存）、精灵烘焙与缓存、分层背景、HUD、音频合成、UI 组件 | 161 |
+| `npm run test:scene` | 场景栈、标题 / 对局 / 结算 / 排行榜场景、点击→开火→命中集成链路、猎狗叼鸭音效 | 116 |
 | `npm run test:rank` | 排行榜数据层、mock 云、开放数据域协议、云函数入口（mock wx-server-sdk） | 95 |
 | `npm run test:main` | 组合根：装配、平台接线、启动参数路由、主循环、启动失败兜底 | 39 |
 | `npm run test:lint` | lint 自测：注入缺陷验证每条静态校验规则真的能报错 | 46 |
 
-当前行覆盖率：`game/src/` 与 `cloudfunctions/rank/index.js` **4120/4120 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
+当前行覆盖率：`game/src/` 与 `cloudfunctions/rank/index.js` **4235/4235 = 100%**（`tools/coverage.js` 统计，不含纯数据产物 `generated/tables.js`）。
 所有单测均在 Node 中运行：平台能力用 mock（`tools/helpers/fake.js` 提供假画布 / 假 WebAudio / 假 DOM / 假 wx），
 **不发真实网络请求、不依赖微信环境**。微信端真机行为仍需在开发者工具中验证（见 `TODO.md`）。
 

@@ -36,11 +36,11 @@
 
 ## 单元测试与静态校验现状（2026-12-09 补齐）
 
-- [x] **全量单测**：`npm test` 共 **669 项**，8 个测试文件全部通过（Node 运行，平台能力用 mock，无网络请求）
-- [x] **行覆盖率 100%**：`npm run coverage` → `game/src/` + `cloudfunctions/rank/index.js` 共 4120/4120 可执行行
+- [x] **全量单测**：`npm test` 共 **704 项**，8 个测试文件全部通过（Node 运行，平台能力用 mock，无网络请求）
+- [x] **行覆盖率 100%**：`npm run coverage` → `game/src/` + `cloudfunctions/rank/index.js` 共 4235/4235 可执行行
 - [x] **覆盖率统计工具**：`tools/coverage.js`（零依赖，基于 Node 内置 V8 覆盖率；npm 镜像禁用远程包，未使用 c8）
 - [x] **测试用假对象**：`tools/helpers/fake.js`（假 2D 上下文 / 假画布 / 假 WebAudio / 假 DOM / 假平台适配器）
-- [x] **静态校验**：`tools/lint.js` 复刻 IDE 编译期检查（语法 / 模块 / ES5 / 包体积 / 配置 / 开放数据域 API 白名单 / 分层 / 敏感信息 / 生成产物），9 类 19 项检查
+- [x] **静态校验**：`tools/lint.js` 复刻 IDE 编译期检查（语法 / 模块 / ES5 / 包体积 / 配置 / 开放数据域 API 白名单 / 分层 / 敏感信息 / 生成产物），9 类 22 项检查
 - [x] **lint 自测**：`tools/test-lint.js` 往工程副本注入 40+ 种缺陷，确认每条规则都能报错（防止规则失效却一直通过）
 - [x] **接入 CI**：`.github/workflows/ci.yml` 在 push / PR 时跑 build + lint + 单测 + 覆盖率（≥90%）+ 生成产物一致性
 

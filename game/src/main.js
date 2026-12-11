@@ -8,9 +8,9 @@ var platform = require('./platform/index.js');
 var loadTables = require('./config/index.js').loadTables;
 var createViewport = require('./layout/viewport.js').createViewport;
 var createLoop = require('./core/loop.js').createLoop;
-var createBus = require('./core/events.js').createBus;
 var createSave = require('./save/store.js').createSave;
 var createAudio = require('./audio/synth.js').createAudio;
+var font = require('./render/font.js');
 var createSprites = require('./render/sprites.js').createSprites;
 var createBackground = require('./render/background.js').createBackground;
 var createHud = require('./render/hud.js').createHud;
@@ -48,6 +48,9 @@ function boot() {
   var canvas = platform.getCanvas();
   var ctx = canvas.getContext('2d');
 
+  // 点阵字烘焙到离屏画布：HUD 每帧只发 drawImage，不再逐像素 fillRect
+  font.setCanvasFactory(platform.createOffscreenCanvas);
+
   var vp = createViewport(platform, tables);
   var save = createSave(platform, tables);
   var audio = createAudio(platform, tables, save);
@@ -59,8 +62,7 @@ function boot() {
     ctx: ctx,
     vp: vp,
     save: save,
-    audio: audio,
-    bus: createBus()
+    audio: audio
   };
 
   app.sprites = createSprites(platform, tables);
@@ -115,9 +117,12 @@ function boot() {
 
   function resize() {
     vp.compute();
-    canvas.width = vp.W;
-    canvas.height = vp.H;
-    app.bg.rebuild(vp);
+    // 赋相同的宽高也会清空画布并重新分配显存；尺寸没变时跳过
+    if (canvas.width !== vp.W || canvas.height !== vp.H) {
+      canvas.width = vp.W;
+      canvas.height = vp.H;
+      app.bg.rebuild(vp);
+    }
     app.scenes.notifyResize();
   }
   app.resize = resize;

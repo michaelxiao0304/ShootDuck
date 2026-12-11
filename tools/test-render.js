@@ -130,6 +130,25 @@ section('2. 点阵字体（render/font.js）');
   const maxX = Math.max(...cc.rects.map((r) => r.x));
   const w = font.measure('ABCD');
   check('drawCentered 水平居中', Math.abs(minX - (100 - w / 2)) <= 1 && maxX <= 100 + w / 2, { minX, maxX, w });
+
+  // 离屏烘焙：注入画布工厂后每字符一次 drawImage，不再逐像素 fillRect
+  const fp = makePlatform();
+  font.setCanvasFactory(fp.createOffscreenCanvas);
+  const cb1 = makeCtx();
+  font.draw(cb1, 'AB', 10, 20, '#fff', 2);
+  check('烘焙路径每字符一次 drawImage 且无逐像素调用', cb1.images.length === 2 && cb1.rects.length === 0);
+  check('烘焙产物尺寸 = 字模宽高 × 字号', cb1.images[0].img.width === font.CHAR_W * 2 && cb1.images[0].img.height === font.CHAR_H * 2);
+  check('相邻字符按字宽错开', cb1.images[1].x - cb1.images[0].x === font.CHAR_W * 2);
+  const cb2 = makeCtx();
+  font.draw(cb2, 'A', 0, 0, '#fff', 2);
+  check('同字符同字号命中缓存（复用离屏画布）', cb2.images[0].img === cb1.images[0].img);
+  const cb3 = makeCtx();
+  font.draw(cb3, 'A', 0, 0, '#000', 2);
+  check('不同颜色分别烘焙，不会串色', cb3.images[0].img !== cb1.images[0].img);
+  font.setCanvasFactory(null);
+  const cb4 = makeCtx();
+  font.draw(cb4, 'A', 0, 0, '#fff', 1);
+  check('撤销工厂后回到逐像素路径', cb4.rects.length > 0 && cb4.images.length === 0);
 }
 
 // ---------- 3. 精灵 ----------
@@ -412,6 +431,31 @@ section('6. 8-bit 音频合成（audio/synth.js）');
   audio.play('escape'); // triangle
   check('triangle 波形映射正确', log.oscillators[log.oscillators.length - 1].type === 'triangle');
 
+  // 犬吠：两声"汪—汪"——中频起音、上扬峰值、维持段、尾部下滑。
+  // 旧版从起音就滑到 180Hz 且立即衰减，是打击式包络，真机上听成"咚咚"。
+  audio.play('bark');
+  const barks = log.oscillators.slice(-2);
+  const bc = tables.audio.sfx.bark;
+  check('汪汪声 = 两声锯齿波', barks.length === 2 && barks[0].type === 'sawtooth' && barks[1].type === 'sawtooth');
+  const f0 = barks[0].frequency._events;
+  check('频率：起音→上扬峰值→维持→下滑收尾',
+    f0.length === 4 &&
+    f0[0][0] === 'set' && f0[0][1] === bc.start[0] &&
+    f0[1][0] === 'ramp' && f0[1][1] === bc.peak[0] &&
+    f0[2][0] === 'set' && f0[2][1] === bc.peak[0] &&
+    f0[3][0] === 'ramp' && f0[3][1] === bc.end[0], f0);
+  check('下滑终点保持中频（>=300Hz，不会闷成咚）', bc.end[0] >= 300 && bc.end[1] >= 300);
+  check('上扬与维持都发生在下滑之前', f0[1][2] < f0[2][2] && f0[2][2] < f0[3][2], f0);
+  const g0 = barks[0]._to.gain._events;
+  check('包络有持续段（非打击式立即衰减）',
+    g0.length === 4 &&
+    g0[0][0] === 'set' && g0[0][1] === 0.0001 &&
+    g0[1][0] === 'ramp' &&
+    g0[2][0] === 'set' && g0[2][1] === g0[1][1] &&
+    g0[3][0] === 'ramp' && g0[3][1] === 0.0001 &&
+    g0[2][2] > g0[1][2] && g0[3][2] > g0[2][2], g0);
+  check('两声按配置间隔错开', Math.abs((barks[1]._start - barks[0]._start) - bc.gap) < 1e-6);
+
   let threw = false;
   try {
     audio.play('不存在的音效');
@@ -486,6 +530,30 @@ section('6. 8-bit 音频合成（audio/synth.js）');
   check('stopBgm 清除定时器', Object.keys(p4._timers.intervals).length === 0);
   a4.stopBgm();
   check('重复 stopBgm 不抛错', true);
+
+  // 切后台：清掉 BGM 定时器，避免挂起期间 currentTime 冻结导致恢复瞬间音符齐鸣
+  const p7 = makePlatform();
+  const a7 = createAudio(p7, tables, mkSave(false));
+  a7.unlock();
+  a7.startBgm();
+  const id7 = Object.keys(p7._timers.intervals)[0];
+  const tick7 = p7._timers.intervals[id7].fn;
+  a7.suspend();
+  check('切后台清除 BGM 定时器', Object.keys(p7._timers.intervals).length === 0);
+  const osc7 = p7._audio._log.oscillators.length;
+  tick7(); // 竞态：挂起瞬间已入队的回调仍执行一次
+  check('挂起期间旧回调不再排音符（避免恢复瞬间齐鸣）', p7._audio._log.oscillators.length === osc7);
+  a7.resume();
+  check('回前台恢复挂起前的 BGM', Object.keys(p7._timers.intervals).length === 1 && p7._audio.state === 'running');
+
+  const p8 = makePlatform();
+  const a8 = createAudio(p8, tables, mkSave(false));
+  a8.unlock();
+  a8.startBgm();
+  a8.stopBgm();
+  a8.suspend();
+  a8.resume();
+  check('显式 stopBgm 后切后台不自动恢复', Object.keys(p8._timers.intervals).length === 0);
 
   // 解锁与挂起
   const p5 = makePlatform();
